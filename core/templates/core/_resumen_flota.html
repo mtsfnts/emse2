@@ -1,0 +1,22 @@
+{# ─ PLANTILLA core/_resumen_flota.html: trozo reutilizable (se incluye en Equipos y en los paneles de Administrador y Mantenimiento). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? v2.3: cuadros de resumen de la flota (total, disponibles, asignados hoy, en mantención, detenidos y bloqueados). Es un trozo aparte (con _ al inicio) porque se muestra en 3 páginas: se escribe una vez y se ve igual en todas. Cada cuadro es un ENLACE a la lista de equipos ya filtrada (con el mismo tipo y búsqueda), así se pasa del número al detalle en un clic. Cada cuadro tiene ícono + texto + color: el significado no depende solo del color. #}
+{# Recibe: resumen (conteos), tipo_param (pk del tipo o vacío), q (búsqueda), estado y asignados (cuadro marcado). #}
+{% load siga %}
+<div class="resumen-flota" id="resumen-flota" role="list" aria-label="Resumen de la flota">
+  {# Total: quita el filtro de estado (muestra todos los del tipo elegido). #}
+  <a role="listitem" class="cuadro cuadro-total{% if not estado and not asignados %} marcado{% endif %}" href="{% url 'lista_activos' %}?tipo={{ tipo_param }}&q={{ q|urlencode }}">
+    <span class="cuadro-titulo">▦ Total flota</span><b>{{ resumen.total }}</b></a>
+  <a role="listitem" class="cuadro cuadro-disponible{% if estado == 'disponible' %} marcado{% endif %}" href="{% url 'lista_activos' %}?tipo={{ tipo_param }}&q={{ q|urlencode }}&estado=disponible">
+    <span class="cuadro-titulo">✓ Disponibles</span><b>{{ resumen.disponibles }}</b></a>
+  {# Asignados: no es un estado del equipo, por eso usa su propio filtro (asignados=1). #}
+  <a role="listitem" class="cuadro cuadro-asignado{% if asignados %} marcado{% endif %}" href="{% url 'lista_activos' %}?tipo={{ tipo_param }}&q={{ q|urlencode }}&asignados=1">
+    <span class="cuadro-titulo">⇄ Asignados hoy</span><b>{{ resumen.asignados }}</b></a>
+  <a role="listitem" class="cuadro cuadro-mantencion{% if estado == 'mantencion' %} marcado{% endif %}" href="{% url 'lista_activos' %}?tipo={{ tipo_param }}&q={{ q|urlencode }}&estado=mantencion">
+    <span class="cuadro-titulo">⚙ En mantención</span><b>{{ resumen.mantencion }}</b></a>
+  <a role="listitem" class="cuadro cuadro-detenido{% if estado == 'detenido' %} marcado{% endif %}" href="{% url 'lista_activos' %}?tipo={{ tipo_param }}&q={{ q|urlencode }}&estado=detenido">
+    <span class="cuadro-titulo">⏸ Detenidos (repuesto)</span><b>{{ resumen.detenidos }}</b></a>
+  <a role="listitem" class="cuadro cuadro-bloqueado{% if estado == 'bloqueado' %} marcado{% endif %}" href="{% url 'lista_activos' %}?tipo={{ tipo_param }}&q={{ q|urlencode }}&estado=bloqueado">
+    <span class="cuadro-titulo">⛔ Bloqueados HSEQ</span><b>{{ resumen.bloqueados }}</b></a>
+</div>
+<p class="nota">Un equipo asignado también tiene su estado (disponible, en mantención…), por eso «Asignados» no se suma con los demás. Los dados de baja no se cuentan. Pinche un cuadro para ver esos equipos.</p>

@@ -1,0 +1,22 @@
+{# ─ PLANTILLA core/cambiar_clave.html: página HTML que Django rellena con datos (la muestra la vista CambiarClaveView en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Usa el formulario de Django (pide la clave actual) y muestra las reglas de la contraseña junto al campo, para que el usuario no tenga que adivinarlas. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Cambiar contraseña{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<h1>Cambiar contraseña</h1>
+{# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+<form class="tarjeta form-movil" method="post" novalidate>{% csrf_token %}
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.old_password %}
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.new_password1 %}
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.new_password2 %}
+  {# Enlace armado con el nombre de la ruta 'mi_cuenta' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+  <div class="acciones"><a class="btn secundario" href="{% url 'mi_cuenta' %}">Cancelar</a><button class="btn primario" type="submit">Cambiar contraseña</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,54 @@
+{# ─ PLANTILLA core/lista_ordenes.html: página HTML que Django rellena con datos (la muestra la vista lista_ordenes en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Lista de OT con filtros y paginación. Solo llegan aquí roles con permiso de ver OT (el operador no: defecto corregido en v1.1), por eso puede mostrar el costo real y advertir ítems sin costo ('pend.') en vez de un total engañoso. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: humanize siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load humanize siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Órdenes de trabajo{% endblock %}
+
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<div class="titulo-fila">
+  <h1>Órdenes de trabajo</h1>
+  {# Formulario de búsqueda o filtro (GET): los filtros quedan en la dirección, así se puede compartir o volver atrás. #}
+  <form method="get" class="filtros" style="margin:0">
+    {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+    <select name="estado" onchange="this.form.submit()" aria-label="Filtrar por estado">
+      <option value="">Todos los estados</option>
+      {# Repite este bloque por cada valor, nombre de estados. #}
+      {% for valor, nombre in estados %}
+        {# Solo se muestra si se cumple: valor == estado. #}
+        <option value="{{ valor }}" {% if valor == estado %}selected{% endif %}>{{ nombre }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+<div class="tabla-scroll">
+  <table>
+    <tr><th>N° OT</th><th>Activo</th><th>Contrato</th><th>Tipo</th><th>Estado</th><th>Responsable</th><th>Inicio</th><th class="num">Costo real</th></tr>
+    {# Repite este bloque por cada ot de ordenes. #}
+    {% for ot in ordenes %}
+      <tr>
+        {# Solo se muestra si el usuario tiene ese permiso (el servidor lo vuelve a revisar: ocultar no basta). #}
+        <td>{% if perms.core.change_ordentrabajo %}<a href="{% url 'editar_ot' ot.pk %}">{{ ot.numero }}</a>{% else %}{{ ot.numero }}{% endif %}</td>
+        {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <td><a href="{% url 'hoja_vida' ot.activo.pk %}">{{ ot.activo }}</a></td>
+        <td>{{ ot.contrato.denominacion|default:"—" }}</td>
+        <td>{{ ot.get_tipo_display }}</td>
+        <td>{% estado ot.estado ot.get_estado_display %}</td>
+        <td>{{ ot.responsable.get_full_name|default:ot.responsable|default:"—" }}</td>
+        <td>{{ ot.fecha_inicio|date:"d-m-Y"|default:"—" }}</td>
+        {# Solo se muestra si se cumple: not ot.costo_completo. #}
+        <td class="num">{{ ot.total_real|pesos }}{% if not ot.costo_completo %} <span class="etiqueta espera">{{ ot.items_sin_costo_real }} pend.</span>{% endif %}</td>
+      </tr>
+    {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+    {% empty %}
+      <tr><td colspan="8">No hay órdenes para este filtro.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{# Inserta el trozo reutilizable core/_paginacion.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_paginacion.html" %}
+{% endblock %}

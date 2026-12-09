@@ -1,0 +1,111 @@
+{# ─ PLANTILLA core/ayuda.html: página HTML que Django rellena con datos (la muestra la vista ayuda en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Ayuda dentro del sistema, por rol y en lenguaje de la operación: el usuario no necesita un manual aparte. Los días de aviso se leen de la configuración para que el texto nunca quede desactualizado. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Ayuda{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <b>Ayuda</b></div>
+<h1>¿Cómo se usa SIGA EMSE?</h1>
+<p class="saludo">Guía rápida para su rol: <b>{{ rol_usuario }}</b>. Si algo no funciona como se describe, avise a administración.</p>
+
+{% with r=rol_usuario %}
+<div class="guia">
+{# Solo se muestra si se cumple: r == "Operador" or r == "Administrador". #}
+{% if r == "Operador" or r == "Administrador" %}
+{# Solo se muestra si se cumple: r == "Operador". #}
+<details class="tarjeta" {% if r == "Operador" %}open{% endif %}>
+  <summary>{% icono "reporte" %} Operador: entregar el equipo al terminar la jornada</summary>
+  <ol class="pasos-ayuda">
+    <li>Entre a <b>Nuevo reporte de entrega</b> (botón azul de «Mi jornada»).</li>
+    <li>Elija el equipo y escriba el <b>kilometraje u horómetro</b> que marca. Abajo verá la última lectura registrada.</li>
+    <li>Indique la condición: <b>Operativo</b>, <b>Con observaciones</b> o <b>Falla</b>, y complete la revisión de entrega.</li>
+    <li>Agregue fotos si hay daños o algo que mostrar y presione <b>Enviar reporte</b>.</li>
+  </ol>
+  <p class="ayuda">Si reporta una <b>falla</b>, se crea sola una orden de trabajo y Mantenimiento recibe el aviso. Si se queda sin señal, use <b>Guardar borrador</b> y envíelo al recuperar la conexión.</p>
+</details>
+{% endif %}
+
+{# Solo se muestra si se cumple: r == "Mantenimiento" or r == "Administrador". #}
+{% if r == "Mantenimiento" or r == "Administrador" %}
+{# Solo se muestra si se cumple: r == "Mantenimiento". #}
+<details class="tarjeta" {% if r == "Mantenimiento" %}open{% endif %}>
+  <summary>{% icono "ot" %} Mantenimiento: órdenes de trabajo</summary>
+  <ol class="pasos-ayuda">
+    <li>En su panel revise las <b>alertas preventivas</b> (equipos que llegaron al aviso) y los <b>reportes con fallas</b>.</li>
+    <li>Para una preventiva, abra el equipo y use <b>Crear OT</b>; las correctivas se crean solas desde el reporte de falla.</li>
+    <li>En la OT registre diagnóstico, repuestos y servicios. Si falta un repuesto, cambie el estado a <b>Esperando repuesto</b>: Bodega lo verá.</li>
+    <li>Al terminar, escriba los trabajos realizados y la lectura al cierre, y presione <b>Validar y cerrar OT</b>.</li>
+  </ol>
+  <p class="ayuda">Si el costo real supera en más de 15 % lo estimado, la OT espera la aprobación de administración antes de cerrarse.</p>
+</details>
+{% endif %}
+
+{# Solo se muestra si se cumple: r == "Bodega" or r == "Administrador". #}
+{% if r == "Bodega" or r == "Administrador" %}
+{# Solo se muestra si se cumple: r == "Bodega". #}
+<details class="tarjeta" {% if r == "Bodega" %}open{% endif %}>
+  <summary>{% icono "bodega" %} Bodega: repuestos y costos</summary>
+  <ol class="pasos-ayuda">
+    <li>Entre a <b>OT esperando repuesto</b> para ver qué falta conseguir.</li>
+    <li>Cuando llegue el repuesto, márquelo como <b>Recibido</b> en la OT.</li>
+    <li>Registre el <b>costo real</b> de cada ítem. Sin costo real el total aparece como «Incompleto» y la OT no se puede cerrar.</li>
+  </ol>
+</details>
+{% endif %}
+
+{# Solo se muestra si se cumple: r == "HSEQ" or r == "Administrador". #}
+{% if r == "HSEQ" or r == "Administrador" %}
+{# Solo se muestra si se cumple: r == "HSEQ". #}
+<details class="tarjeta" {% if r == "HSEQ" %}open{% endif %}>
+  <summary>{% icono "escudo" %} HSEQ: revisión de documentos</summary>
+  <ol class="pasos-ayuda">
+    <li>En su panel, la lista <b>Por revisar</b> muestra los documentos subidos por administración.</li>
+    <li>Abra cada uno y elija <b>Aprobar</b>, <b>Observar</b> o <b>Rechazar</b>. Para observar o rechazar debe escribir el motivo.</li>
+    <li>Revise también los que <b>vencen pronto</b>: el sistema avisa {{ dias_aviso }} días antes y bloquea el equipo al vencer.</li>
+  </ol>
+</details>
+{% endif %}
+
+{# Solo se muestra si se cumple: r == "Administrador". #}
+{% if r == "Administrador" %}
+<details class="tarjeta" open>
+  <summary>{% icono "contratos" %} Administración: configurar el sistema</summary>
+  <p>Todo se hace desde el menú <b>Configuración</b>, sin entrar a otras pantallas ni volver a iniciar sesión:</p>
+  <ul class="pasos-ayuda">
+    <li><b>Usuarios y roles</b>: crear cuentas (con RUT, correo, rol y contratos), editarlas o desactivarlas.</li>
+    <li><b>Registrar equipo</b>: ficha, foto y pauta preventiva en km u horas. Después suba sus documentos para que HSEQ los apruebe.</li>
+    <li><b>Contratos</b>, <b>Tipos de equipo</b> y <b>Tipos de documento</b>: crear, editar y desactivar. Nada se borra, para conservar el historial.</li>
+    <li><b>Asignaciones</b>: asignar un equipo a un contrato por fechas; el sistema rechaza solapes, OT abiertas y documentos faltantes.</li>
+    <li><b>Auditoría</b>: buscar quién hizo qué y cuándo, y descargarlo para Excel.</li>
+  </ul>
+</details>
+{% endif %}
+
+<details class="tarjeta">
+  <summary>{% icono "equipos" %} ¿Qué significa cada estado del equipo?</summary>
+  <ul class="lista-simple">
+    <li><span>{% estado "disponible" "Disponible" %}</span><span>Puede trabajar y asignarse.</span></li>
+    <li><span>{% estado "mantencion" "En mantención" %}</span><span>Tiene una orden de trabajo abierta.</span></li>
+    <li><span>{% estado "detenido" "Detenido esperando repuesto" %}</span><span>Su OT espera un repuesto.</span></li>
+    <li><span>{% estado "bloqueado" "Bloqueado por documentación" %}</span><span>Le falta un documento aprobado y vigente.</span></li>
+  </ul>
+</details>
+
+<details class="tarjeta">
+  <summary>{% icono "candado" %} Contraseña y cuenta</summary>
+  <ul class="pasos-ayuda">
+    {# Enlace armado con el nombre de la ruta 'mi_cuenta' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <li>Para cambiar su contraseña o correo entre a <a href="{% url 'mi_cuenta' %}">Correo y contraseña</a>.</li>
+    <li>Si la olvidó, en la pantalla de ingreso use <b>¿Olvidó su contraseña?</b>: le llegará un enlace que sirve una vez y vence en 1 hora.</li>
+    <li>Después de 5 intentos fallidos la cuenta se bloquea 10 minutos. La sesión se cierra sola tras 30 minutos sin uso.</li>
+  </ul>
+</details>
+</div>
+{% endwith %}
+{% endblock %}

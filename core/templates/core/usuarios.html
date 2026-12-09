@@ -1,0 +1,32 @@
+{# ─ PLANTILLA core/usuarios.html: página HTML que Django rellena con datos (la muestra la vista usuarios en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Lista de cuentas con rol, RUT formateado y estado; solo el Administrador llega aquí (lo controla solo_roles en el servidor). #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Usuarios{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'usuario_nuevo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="titulo-fila"><h1>Usuarios y roles</h1><a class="btn primario" href="{% url 'usuario_nuevo' %}">+ Crear cuenta</a></div>
+<p class="nota">No existe registro público: las cuentas las crea administración. Una cuenta desactivada no puede ingresar, pero su historial se conserva.</p>
+<div class="tabla-scroll"><table id="tabla-usuarios">
+  <tr><th>Usuario</th><th>Nombre</th><th>RUT</th><th>Correo</th><th>Rol</th><th>Contratos</th><th>Estado</th><th></th></tr>
+  {# Repite este bloque por cada u de usuarios. #}
+  {% for u in usuarios %}
+    {# Enlace armado con el nombre de la ruta 'usuario_editar' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <tr><td><a href="{% url 'usuario_editar' u.pk %}">{{ u.username }}</a></td><td>{{ u.get_full_name|default:"—" }}</td>
+      <td>{{ u.perfil.rut|rut|default:"—" }}</td><td>{{ u.email|default:"—" }}</td>
+      {# Repite este bloque por cada g de u.groups.all. #}
+      <td>{% if u.is_superuser %}Administrador{% else %}{% for g in u.groups.all %}{{ g.name }}{% empty %}—{% endfor %}{% endif %}</td>
+      {# Repite este bloque por cada c de u.perfil.contratos.all. #}
+      <td>{% for c in u.perfil.contratos.all %}{{ c.denominacion }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+      {# Solo se muestra si se cumple: u.is_active. #}
+      <td>{% if u.is_active %}{% estado "vigente" "Activa" %}{% else %}{% estado "suspendida" "Desactivada" %}{% endif %}</td>
+      {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+      <td><form method="post" action="{% url 'usuario_activar' u.pk %}">{% csrf_token %}<button class="btn chico secundario" type="submit">{% if u.is_active %}Desactivar{% else %}Activar{% endif %}</button></form></td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

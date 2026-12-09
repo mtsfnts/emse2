@@ -1,0 +1,22 @@
+{# ─ PLANTILLA core/_mensajes.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Mensajes del sistema en un solo parcial incluido en base.html: aparecen siempre en el mismo lugar. aria-live='polite' hace que el lector de pantalla los anuncie sin interrumpir. #}
+{# 6.9.6 Interfaz de mensajes: se muestra en todas las páginas #}
+{# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+<div class="mensajes" aria-live="polite">
+  {# Repite este bloque por cada m de messages. #}
+  {% for m in messages %}
+    {# Solo se muestra si se cumple: m.tags == 'error'. #}
+    <div class="msg {{ m.tags }}" role="{% if m.tags == 'error' %}alert{% else %}status{% endif %}">
+      {# Solo se muestra si se cumple: m.tags == 'success'. #}
+      <div class="icono">{% if m.tags == 'success' %}✓{% elif m.tags == 'info' %}i{% elif m.tags == 'warning' %}!{% else %}✕{% endif %}</div>
+      <div class="texto">
+        {# Solo se muestra si se cumple: m.tags == 'success'. #}
+        <b>{% if m.tags == 'success' %}Éxito{% elif m.tags == 'info' %}Información{% elif m.tags == 'warning' %}Advertencia{% else %}Error{% endif %}</b>
+        {{ m }}
+      </div>
+      {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+      <button class="cerrar" type="button" aria-label="Cerrar">×</button>
+    </div>
+  {% endfor %}
+</div>

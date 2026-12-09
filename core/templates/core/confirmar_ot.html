@@ -1,0 +1,31 @@
+{# ─ PLANTILLA core/confirmar_ot.html: página HTML que Django rellena con datos (la muestra la vista crear_ot_preventiva en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Página de confirmación de la OT preventiva: GET solo muestra, y la OT se crea al apretar el botón (POST). Así un enlace o una precarga del navegador nunca crea OT sin que alguien lo decida. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Crear OT preventiva{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <a href="{% url 'hoja_vida' activo.pk %}">{{ activo }}</a> › <b>Crear OT preventiva</b></div>
+<h1>Crear orden preventiva</h1>
+{# Formulario que ENVÍA datos (POST): la vista los valida en forms.py antes de guardar. #}
+<form class="tarjeta form-movil" method="post" novalidate>
+  {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+  {% csrf_token %}
+  <p><b>{{ activo }}</b> registra {{ activo.lectura_actual|miles }} {{ activo.unidad }} y su aviso es a
+     {{ activo.proximo_aviso|miles }} {{ activo.unidad }}. Se creará una OT preventiva para la mantención de
+     {{ activo.proxima_mantencion|miles }} {{ activo.unidad }}. Mientras esté abierta, el equipo queda «En mantención» y no se asigna.</p>
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.costo_estimado %}
+  <p class="ayuda">Si el costo real final supera en más de 15 % este monto, la OT necesitará aprobación de administración para cerrarse.</p>
+  <div class="acciones">
+    {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a class="btn secundario" href="{% url 'hoja_vida' activo.pk %}">Cancelar</a>
+    <button class="btn primario" type="submit">Crear OT preventiva</button>
+  </div>
+</form>
+{% endblock %}

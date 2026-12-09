@@ -1,0 +1,18 @@
+{# ─ PLANTILLA core/_avisos.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Parcial reutilizable: el mismo bloque de avisos se muestra en todos los paneles. Solo aparece si hay avisos, para no ocupar espacio vacío. #}
+{# Solo se muestra si se cumple: avisos. #}
+{% if avisos %}
+<section class="tarjeta mt" id="avisos-panel">
+  {# Enlace armado con el nombre de la ruta 'avisos' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+  <div class="titulo-fila" style="margin-bottom:6px"><h2 style="margin:0">Avisos sin leer</h2><span><a class="btn chico secundario" href="{% url 'crear_aviso' %}">Nuevo aviso</a> <a class="btn chico secundario" href="{% url 'avisos' %}">Ver todos</a></span></div>
+  <ul class="lista-simple">
+    {# Repite este bloque por cada a de avisos. v2.3: dice quién lo escribió (o el evento, si es automático) y si llegó a su faena o a su rol. #}
+    {% for a in avisos %}
+      <li><span><b>{{ a.titulo }}</b><br><small>{% if a.remitente %}De {{ a.remitente.get_full_name|default:a.remitente.username }}{% else %}{{ a.get_evento_display }}{% endif %}{% if a.alcance == 'faena' %} · a su faena{% elif a.alcance == 'rol' %} · a su rol{% endif %} · {{ a.creado|date:"d-m-Y H:i" }}</small></span>
+        {# v2.3: «Abrir» pasa por abrir_aviso (POST): el aviso queda leído y sale de este resumen de «sin leer». #}
+        <form method="post" action="{% url 'abrir_aviso' a.pk %}">{% csrf_token %}<button class="btn chico secundario" type="submit">Abrir</button></form></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

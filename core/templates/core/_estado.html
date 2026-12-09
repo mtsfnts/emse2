@@ -1,0 +1,5 @@
+{# ─ PLANTILLA core/_estado.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Etiqueta de estado con ícono + texto + color (RN-03): no depende solo del color (daltonismo, sol en la pantalla). El ícono lleva aria-hidden para que el lector de pantalla lea el texto. #}
+{# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+<span class="etiqueta {{ clave }}"><span aria-hidden="true">{{ icono }}</span> {{ texto }}</span>

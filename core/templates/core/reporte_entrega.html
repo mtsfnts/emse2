@@ -1,0 +1,81 @@
+{# ─ PLANTILLA core/reporte_entrega.html: página HTML que Django rellena con datos (la muestra la vista reporte_entrega en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Reporte en 3 pasos (equipo y lectura, revisión, fotos) para el celular con pantallas cortas. Incluye el uuid_envio oculto (evita duplicados por doble clic) y las últimas lecturas con json_script (seguro contra XSS). Sin JavaScript se ven los 3 pasos y funciona igual. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Reporte de entrega{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# RQ-17 / RN-01 / RN-02: pensado para un teléfono de 360 px, en pasos, con errores junto al campo #}
+<div class="form-movil">
+  <h1>Reporte de entrega</h1>
+  <p id="aviso-borrador" class="nota" hidden>Se restauró un borrador guardado en este dispositivo.</p>
+
+  {# Formulario que ENVÍA datos (POST): la vista los valida en forms.py antes de guardar. #}
+  <form id="form-reporte" class="tarjeta" method="post" enctype="multipart/form-data" novalidate
+        {# Si este campo tiene errores de validación, se muestran junto a él. #}
+        {% if form.errors %}data-con-errores="1"{% endif %}>
+    {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+    {% csrf_token %}
+    {# Campo 'uuid_envio' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+    {{ form.uuid_envio }}
+    {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+    <ol class="pasos-indicador" aria-label="Pasos del reporte">
+      <li data-ir="1">1. Equipo y lectura</li><li data-ir="2">2. Revisión</li><li data-ir="3">3. Fotos y envío</li>
+    </ol>
+
+    <fieldset class="paso" data-paso="1">
+      <legend>Paso 1 de 3 · Equipo y lectura</legend>
+      {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_campo.html" with campo=form.activo %}
+      {# Si este campo tiene errores de validación, se muestran junto a él. #}
+      <div class="campo{% if form.valor.errors %} campo-error{% endif %}">
+        {# Campo 'valor' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+        <label for="{{ form.valor.id_for_label }}">Kilometraje / horómetro *</label>
+        {# Campo 'valor' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+        {{ form.valor }}
+        <div id="ultima-lectura" class="ayuda"></div>
+        {# Repite este bloque por cada e de form.valor.errors. #}
+        {% if form.valor.errors %}<ul class="errorlist" role="alert">{% for e in form.valor.errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_campo.html" with campo=form.justificacion %}
+      <div class="campo"><label for="fecha">Fecha de la jornada</label><input id="fecha" type="text" value="{{ ahora|date:'d-m-Y' }}" readonly></div>
+      <div class="pie-paso"><span></span><button class="btn primario" type="button" data-siguiente>Siguiente ›</button></div>
+    </fieldset>
+
+    <fieldset class="paso" data-paso="2">
+      <legend>Paso 2 de 3 · Condición y revisión</legend>
+      {# Campo 'condicion' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+      <div class="radio-fila campo"><span class="label">Condición del equipo *</span>{{ form.condicion }}</div>
+      <fieldset class="checklist">
+        <legend class="label">Revisión de entrega</legend>
+        {# Repite este bloque por cada campo de form.campos_checklist. #}
+        {% for campo in form.campos_checklist %}
+          <div class="chk-item"><span>{{ campo.label }}</span>{{ campo }}</div>
+        {% endfor %}
+      </fieldset>
+      {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_campo.html" with campo=form.observaciones %}
+      <div class="pie-paso"><button class="btn secundario" type="button" data-anterior>‹ Anterior</button><button class="btn primario" type="button" data-siguiente>Siguiente ›</button></div>
+    </fieldset>
+
+    <fieldset class="paso" data-paso="3">
+      <legend>Paso 3 de 3 · Fotos y envío</legend>
+      {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_campo.html" with campo=form.fotos %}
+      <div class="ayuda">Puede tomar las fotos con la cámara. Hasta 5 fotos, JPG, PNG o WEBP, de 5 MB cada una.</div>
+      <div class="check mt">
+        {# Campo 'reporta_falla' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+        {{ form.reporta_falla }} <label for="{{ form.reporta_falla.id_for_label }}">{{ form.reporta_falla.label }}</label>
+      </div>
+      <div class="pie-paso"><button class="btn secundario" type="button" data-anterior>‹ Anterior</button><button class="btn primario" type="submit">Enviar reporte</button></div>
+      <button id="btn-borrador" class="btn secundario ancho mt" type="button">Guardar borrador</button>
+    </fieldset>
+    <p class="nota">* Campos obligatorios. Sin conexión, el reporte queda como borrador en este dispositivo.</p>
+  </form>
+</div>
+
+{{ ultimas|json_script:"ultimas-lecturas" }}
+{% endblock %}

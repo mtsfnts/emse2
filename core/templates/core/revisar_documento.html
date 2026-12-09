@@ -1,0 +1,40 @@
+{# ─ PLANTILLA core/revisar_documento.html: página HTML que Django rellena con datos (la muestra la vista revisar_documento en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Revisión HSEQ: el documento a la vista (enlace firmado) junto al formulario de decisión, con motivo obligatorio si no se aprueba. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Revisar documento{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <a href="{% url 'documentos_activo' doc.activo.pk %}">Documentos de {{ doc.activo.codigo }}</a> › <b>Revisar</b></div>
+<h1>Revisar {{ doc.tipo }} de {{ doc.activo }}</h1>
+<div class="grid grid-2">
+  <div class="tarjeta">
+    <table>
+      <tr><th>Equipo</th><td>{{ doc.activo }}</td></tr>
+      <tr><th>Tipo</th><td>{{ doc.tipo }}</td></tr>
+      <tr><th>Emisión</th><td>{{ doc.fecha_emision|date:"d-m-Y" }}</td></tr>
+      <tr><th>Vencimiento</th><td>{{ doc.fecha_vencimiento|date:"d-m-Y" }}</td></tr>
+      <tr><th>Estado actual</th><td>{% estado doc.estado doc.get_estado_display %}</td></tr>
+    </table>
+    {# Enlace FIRMADO y temporal (10 min) al archivo: pasa por el Proxy archivo_privado, nunca directo a /media/. #}
+    <a class="btn secundario mt" href="{% enlace_archivo doc.archivo %}" target="_blank" rel="noopener">Abrir archivo</a>
+  </div>
+  {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+  <form class="tarjeta" method="post" novalidate>{% csrf_token %}
+    <h2>Decisión de HSEQ</h2>
+    {# Si este campo tiene errores de validación, se muestran junto a él. #}
+    <div class="radio-fila campo{% if form.decision.errors %} campo-error{% endif %}">{{ form.decision }}
+      {# Repite este bloque por cada e de form.decision.errors. #}
+      {% if form.decision.errors %}<ul class="errorlist" role="alert">{% for e in form.decision.errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}</div>
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.motivo %}
+    <p class="ayuda">El motivo es obligatorio y administración lo verá.</p>
+    <button class="btn primario mt" type="submit">Registrar revisión</button>
+  </form>
+</div>
+{% endblock %}

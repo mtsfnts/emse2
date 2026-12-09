@@ -1,0 +1,51 @@
+{# ─ PLANTILLA core/asignaciones.html: página HTML que Django rellena con datos (la muestra la vista asignaciones en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Formulario de asignación y lista de asignaciones vigentes en la misma página: quien asigna ve al tiro con qué se podría cruzar. Los errores de la regla (documentos, OT, solape) aparecen junto a cada campo. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Asignaciones{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<h1>Asignaciones de equipos a contratos</h1>
+{# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+<form class="tarjeta" method="post" novalidate>{% csrf_token %}
+  <h2>Nueva asignación</h2>
+  {# Repite este bloque por cada e de form.non_field_errors. #}
+  {% if form.non_field_errors %}<ul class="errorlist" role="alert">{% for e in form.non_field_errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.activo %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.contrato %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.desde %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.hasta %}
+  </div>
+  <p class="ayuda">Solo se asignan equipos disponibles, con todos sus documentos exigidos aprobados y vigentes durante el período y sin OT abierta. Un equipo no puede tener dos asignaciones que se solapen.</p>
+  <button class="btn primario" type="submit">Asignar</button>
+</form>
+
+<div class="tabla-scroll mt"><table id="tabla-asignaciones">
+  <tr><th>Equipo</th><th>Contrato</th><th>Desde</th><th>Hasta</th><th>Estado</th><th>Suspender</th></tr>
+  {# Repite este bloque por cada a de asignaciones. #}
+  {% for a in asignaciones %}
+    {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <tr><td><a href="{% url 'hoja_vida' a.activo.pk %}">{{ a.activo }}</a></td><td>{{ a.contrato.denominacion }}</td>
+      <td>{{ a.desde|date:"d-m-Y" }}</td><td>{{ a.hasta|date:"d-m-Y" }}</td>
+      {# Solo se muestra si se cumple: a.motivo_suspension. #}
+      <td>{% estado a.estado a.get_estado_display %}{% if a.motivo_suspension %}<br><small>{{ a.motivo_suspension }}</small>{% endif %}</td>
+      {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+      <td>{% if a.estado == "vigente" %}<form class="fila-form" method="post" action="{% url 'suspender_asignacion' a.pk %}">{% csrf_token %}
+          {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+          <input type="text" name="motivo" placeholder="Motivo" aria-label="Motivo de suspensión de {{ a.activo.codigo }}" required>
+          <button class="btn chico secundario" type="submit">Suspender</button></form>{% endif %}</td></tr>
+  {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+  {% empty %}<tr><td colspan="6" class="vacio">No hay asignaciones.</td></tr>{% endfor %}
+</table></div>
+{# Inserta el trozo reutilizable core/_paginacion.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_paginacion.html" %}
+{% endblock %}

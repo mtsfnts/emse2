@@ -1,0 +1,77 @@
+{# ─ PLANTILLA core/lista_activos.html: página HTML que Django rellena con datos (la muestra la vista lista_activos en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Lista de equipos con búsqueda y filtros por GET; toda la fila es tocable en el celular, pero el código sigue siendo un enlace real para teclado y lectores de pantalla. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Equipos{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+<div class="titulo-fila"><h1>{% if rol_usuario == "Operador" %}Mis equipos{% else %}Equipos{% endif %}</h1>
+  {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+  {% if rol_usuario == "Administrador" %}<a class="btn primario" href="{% url 'activo_nuevo' %}">{% icono "agregar" %} Registrar equipo</a>{% endif %}</div>
+
+{# Formulario de búsqueda o filtro (GET): los filtros quedan en la dirección, así se puede compartir o volver atrás. #}
+{# v2.3: cuadros de resumen, calculados con la búsqueda y el tipo elegidos (ej. Tipo = Camioneta: solo camionetas). #}
+{% include "core/_resumen_flota.html" with tipo_param=tipo %}
+
+<form class="tarjeta filtros" method="get" role="search">
+  {# v2.3: si se llegó desde el cuadro «Asignados», el filtro se mantiene al buscar o cambiar el orden. #}
+  {% if asignados %}<input type="hidden" name="asignados" value="1">{% endif %}
+  <div class="crece"><label for="q">Buscar</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="Patente, código, nombre, marca o modelo"></div>
+  {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+  {% if rol_usuario != "Operador" %}
+  <div><label for="tipo">Tipo</label>
+    <select id="tipo" name="tipo" data-autoenviar><option value="">Todos</option>
+      {# Repite este bloque por cada t de tipos. #}
+      {% for t in tipos %}<option value="{{ t.pk }}" {% if tipo == t.pk|stringformat:"d" %}selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+    </select></div>
+  {% endif %}
+  <div><label for="estado">Estado</label>
+    <select id="estado" name="estado" data-autoenviar><option value="">Todos</option>
+      {# Repite este bloque por cada clave, nombre de estados. #}
+      {% for clave, nombre in estados %}<option value="{{ clave }}" {% if estado == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+    </select></div>
+  {# v2.3: orden de la lista. Se aplica apenas se elige (data-autoenviar), igual que Tipo y Estado. #}
+  <div><label for="orden">Ordenar por</label>
+    <select id="orden" name="orden" data-autoenviar>
+      {% for clave, nombre in ordenes %}<option value="{{ clave }}" {% if orden == clave %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+    </select></div>
+  <div class="botones-filtro"><button class="btn primario" type="submit">Buscar</button>
+    {# Solo se muestra si se cumple: filtrado. #}
+    {% if filtrado %}<a class="btn secundario" href="{% url 'lista_activos' %}">Limpiar</a>{% endif %}</div>
+</form>
+
+<div class="tabla-scroll mt">
+  <table>
+    <tr><th>Código</th><th>Nombre</th><th>Tipo</th><th class="ocultar-movil">Marca / modelo</th><th>Contrato</th><th class="num">Lectura actual</th><th class="num">Próxima mantención</th><th>Estado</th></tr>
+    {# Repite este bloque por cada a de activos. #}
+    {% for a in activos %}
+      {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <tr class="fila-enlace" data-href="{% url 'hoja_vida' a.pk %}">
+        {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <td><a href="{% url 'hoja_vida' a.pk %}"><b>{{ a.codigo }}</b></a></td>
+        <td>{{ a.nombre }}</td>
+        <td>{{ a.tipo }}</td>
+        <td class="ocultar-movil">{{ a.marca|default:"—" }} {{ a.modelo }}</td>
+        <td>{{ a.contrato.denominacion|default:"—" }}</td>
+        <td class="num">{{ a.lectura_actual|miles }} {{ a.unidad }}</td>
+        {# Solo se muestra si se cumple: a.requiere_aviso. #}
+        <td class="num">{{ a.proxima_mantencion|miles }} {{ a.unidad }}{% if a.requiere_aviso %} {% estado "espera" "Aviso" %}{% endif %}</td>
+        <td>{% estado a.estado a.get_estado_display %}</td>
+      </tr>
+    {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+    {% empty %}
+      {# Solo se muestra si se cumple: filtrado. #}
+      <tr><td colspan="8" class="vacio">{% if filtrado %}Ningún equipo coincide con la búsqueda. <a href="{% url 'lista_activos' %}">Ver todos</a>{% else %}No hay equipos para mostrar.{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+<p class="nota">Haga clic en un equipo para ver su hoja de vida: lecturas, fotos, órdenes de trabajo, fallas{% if rol_usuario != "Operador" %} y costos{% endif %}.</p>
+{# Inserta el trozo reutilizable core/_paginacion.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_paginacion.html" %}
+{% endblock %}

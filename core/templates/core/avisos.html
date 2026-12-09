@@ -1,0 +1,67 @@
+{# ─ PLANTILLA core/avisos.html: página HTML que Django rellena con datos (la muestra la vista avisos en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? v2.3: ya no existe 'Marcar todos como leídos': un aviso queda leído solo al ABRIRLO (así 'leído' significa que alguien lo vio). Cada aviso se puede marcar con la estrella como importante y verse en la pestaña «Importantes». Los no leídos se destacan para encontrarlos rápido. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Avisos{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# v2.3: cualquier usuario puede escribir un aviso (a una persona, a una faena o a un rol). #}
+<div class="titulo-fila"><h1>Avisos</h1><a class="btn primario" href="{% url 'crear_aviso' %}">Nuevo aviso</a></div>
+<p class="nota">Cada aviso también se envía a su correo. Al apretar «Abrir» el aviso queda leído.</p>
+
+{# v2.3: pestañas. Separan los avisos según a quién iban dirigidos (campo alcance del aviso). Son enlaces GET (no cambian #}
+{# datos): se pueden recargar y guardar como marcador. aria-current="page" le dice al lector de pantalla cuál está abierta. #}
+<nav class="tabs" aria-label="Filtrar avisos">
+  <a href="{% url 'avisos' %}" class="{% if ver == 'todos' %}activo{% endif %}" {% if ver == 'todos' %}aria-current="page"{% endif %}>Todos</a>
+  <a href="{% url 'avisos' %}?ver=importantes" class="{% if ver == 'importantes' %}activo{% endif %}" {% if ver == 'importantes' %}aria-current="page"{% endif %}>{% icono "estrella" %} Importantes ({{ total_importantes }})</a>
+  <a href="{% url 'avisos' %}?ver=personales" class="{% if ver == 'personales' %}activo{% endif %}" {% if ver == 'personales' %}aria-current="page"{% endif %}>Para mí</a>
+  <a href="{% url 'avisos' %}?ver=faena" class="{% if ver == 'faena' %}activo{% endif %}" {% if ver == 'faena' %}aria-current="page"{% endif %}>Mi faena</a>
+  <a href="{% url 'avisos' %}?ver=rol" class="{% if ver == 'rol' %}activo{% endif %}" {% if ver == 'rol' %}aria-current="page"{% endif %}>Mi rol</a>
+  <a href="{% url 'avisos' %}?ver=sistema" class="{% if ver == 'sistema' %}activo{% endif %}" {% if ver == 'sistema' %}aria-current="page"{% endif %}>Sistema</a>
+  <a href="{% url 'avisos' %}?ver=enviados" class="{% if ver == 'enviados' %}activo{% endif %}" {% if ver == 'enviados' %}aria-current="page"{% endif %}>Enviados</a>
+</nav>
+
+{% if ver == 'enviados' %}
+{# ENVIADOS: lo que escribió esta persona. Una fila por destinatario, con su estado de lectura (así se sabe quién lo vio). #}
+<div class="tabla-scroll"><table>
+  <tr><th>Fecha</th><th>Para</th><th>Enviado a</th><th>Aviso</th><th>Leído</th></tr>
+  {% for a in avisos_lista %}
+    <tr><td>{{ a.creado|date:"d-m-Y H:i" }}</td><td>{{ a.usuario.get_full_name|default:a.usuario.username }}</td>
+      <td>{{ a.get_alcance_display }}{% if a.contrato %}: {{ a.contrato }}{% elif a.rol_destino %}: {{ a.rol_destino }}{% endif %}</td>
+      <td>{{ a.titulo }}</td><td>{% if a.leido %}Sí{% else %}No{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5" class="vacio">Todavía no ha enviado avisos. Use «Nuevo aviso».</td></tr>{% endfor %}
+</table></div>
+{% else %}
+<div class="tabla-scroll"><table>
+  <tr><th>Fecha</th><th>De</th><th>Para</th><th>Aviso</th><th>Detalle</th><th>Acciones</th></tr>
+  {# Repite este bloque por cada a de avisos_lista. #}
+  {% for a in avisos_lista %}
+    {# Los no leídos llevan la clase no-leido (fondo destacado) y un punto ● antes del título. #}
+    {# De: quién lo escribió (o «Sistema» si fue automático). Para: cómo le llegó (a usted, a su faena o a su rol). #}
+    <tr class="{% if not a.leido %}no-leido{% endif %}"><td>{{ a.creado|date:"d-m-Y H:i" }}</td>
+      <td>{% if a.remitente %}{{ a.remitente.get_full_name|default:a.remitente.username }}{% else %}Sistema · {{ a.get_evento_display }}{% endif %}</td>
+      <td>{% if a.alcance == 'faena' %}Faena{% if a.contrato %}: {{ a.contrato }}{% endif %}{% elif a.alcance == 'rol' %}Rol: {{ a.rol_destino }}{% else %}Usted{% endif %}</td>
+      <td>{% if a.importante %}<span class="marca-importante" title="Importante">★</span> {% endif %}{% if not a.leido %}<b>● {{ a.titulo }}</b>{% else %}{{ a.titulo }}{% endif %}</td>
+      <td style="white-space:pre-line">{{ a.texto }}</td>
+      <td><div class="acciones-aviso">
+        {# ABRIR: formulario POST (cambia 'leído'); la vista abrir_aviso lo marca y lleva a la página relacionada. #}
+        {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+        <form method="post" action="{% url 'abrir_aviso' a.pk %}">{% csrf_token %}
+          <button class="btn chico secundario" type="submit">Abrir</button></form>
+        {# IMPORTANTE: el mismo botón marca o desmarca. Se envía la pestaña actual para volver a ella. #}
+        {# aria-pressed indica al lector de pantalla si el botón está activado (importante) o no. #}
+        <form method="post" action="{% url 'marcar_importante' a.pk %}">{% csrf_token %}
+          <input type="hidden" name="ver" value="{{ ver }}">
+          <button class="btn chico {% if a.importante %}primario{% else %}secundario{% endif %}" type="submit" aria-pressed="{% if a.importante %}true{% else %}false{% endif %}">
+            {% icono "estrella" %} {% if a.importante %}Quitar de importantes{% else %}Marcar importante{% endif %}</button></form>
+      </div></td></tr>
+  {# Si la lista anterior está vacía, se muestra esto en su lugar (el texto depende de la pestaña). #}
+  {% empty %}<tr><td colspan="6" class="vacio">{% if ver == 'importantes' %}No tiene avisos marcados como importantes. Use «Marcar importante» en la pestaña Todos.{% else %}No tiene avisos en esta pestaña.{% endif %}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{# Inserta el trozo reutilizable core/_paginacion.html (mantiene ?ver=importantes al cambiar de página). #}
+{% include "core/_paginacion.html" %}
+{% endblock %}

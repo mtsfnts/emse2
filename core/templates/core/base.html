@@ -1,0 +1,126 @@
+{# ─ PLANTILLA core/base.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Plantilla BASE (herencia de plantillas): barra superior, menú por rol, mensajes y pie se escriben una sola vez y cada página solo rellena sus bloques. viewport para celulares, lang='es' para lectores de pantalla y CSS/JS propios con {% static %} (sin CDN externos, funciona con mala señal). #}
+{# Carga etiquetas extra: static siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load static siga %}<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17324d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%2317324d%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Arial%27%3ES%3C/text%3E%3C/svg%3E">
+  {# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+  <title>{% block titulo %}SIGA EMSE{% endblock %} · SIGA EMSE</title>
+  {# Hoja de estilos (style.css): colores, tamaños y diseño para celular y computador. #}
+  <link rel="stylesheet" href="{% static 'core/style.css' %}?v=3.3">
+</head>
+<body>
+{# Bloque 'cuerpo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block cuerpo %}
+  <a class="saltar" href="#contenido">Saltar al contenido</a>
+  <header class="topbar">
+    {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+    <button class="menu-toggle" type="button" aria-label="Abrir menú" aria-controls="menu-principal" aria-expanded="false">☰</button>
+    {# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a class="logo" href="{% url 'panel' %}"><span class="logo-marca" aria-hidden="true">S</span> SIGA EMSE</a>
+    {# Formulario de búsqueda o filtro (GET): los filtros quedan en la dirección, así se puede compartir o volver atrás. #}
+    <form class="buscar" action="{% url 'buscar' %}" method="get" role="search">
+      {% icono "flota" %}
+      {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+      <input type="search" name="q" placeholder="Buscar equipo por patente, código o nombre" aria-label="Buscar equipo">
+    </form>
+    <div class="derecha">
+      <span id="estado-conexion" class="estado-conexion">● En línea</span>
+      {# Solo se muestra si se cumple: avisos_sin_leer. #}
+      <a class="avisos-enlace{% if avisos_sin_leer %} con-avisos{% endif %}" href="{% url 'avisos' %}" title="Avisos" aria-label="Avisos sin leer: {{ avisos_sin_leer }}">
+        {# Solo se muestra si se cumple: avisos_sin_leer. #}
+        {% icono "avisos" %}{% if avisos_sin_leer %}<b class="globo">{{ avisos_sin_leer }}</b>{% endif %}</a>
+      {# Enlace armado con el nombre de la ruta 'mi_cuenta' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <a class="usuario" href="{% url 'mi_cuenta' %}" title="Mi cuenta">
+        {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+        <span class="avatar" aria-hidden="true">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+        <span class="usuario-texto"><b>{{ user.get_full_name|default:user.username }}</b><span>{{ rol_usuario }}</span></span>
+      </a>
+      {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+      <form action="{% url 'logout' %}" method="post">{% csrf_token %}
+        <button class="salir" type="submit" title="Cerrar sesión">{% icono "salir" %}<span>Salir</span></button>
+      </form>
+    </div>
+  </header>
+
+  <div class="layout">
+    {% with url=request.resolver_match.url_name clave=request.resolver_match.kwargs.clave %}
+    {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+    <nav class="sidebar" id="menu-principal" aria-label="Menú principal">
+      <span class="menu-seccion">Mi trabajo</span>
+      {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+      <a href="{% url 'panel' %}" class="{% if url == 'panel' %}activo{% endif %}">{% icono "inicio" %}{% if rol_usuario == "Operador" %}Mi jornada{% else %}Panel principal{% endif %}</a>
+      {# Solo se muestra si el usuario tiene ese permiso (el servidor lo vuelve a revisar: ocultar no basta). #}
+      {% if perms.core.add_lectura %}
+        {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+        <a href="{% url 'reporte_entrega' %}" class="{% if url == 'reporte_entrega' %}activo{% endif %}">{% icono "reporte" %}{% if rol_usuario == "Operador" %}Nuevo reporte de entrega{% else %}Reporte de entrega{% endif %}</a>
+      {% endif %}
+      {# Solo se muestra si el usuario tiene ese permiso (el servidor lo vuelve a revisar: ocultar no basta). #}
+      {% if perms.core.view_ordentrabajo %}
+        {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+        <a href="{% url 'lista_ordenes' %}{% if rol_usuario == 'Bodega' %}?estado=espera{% endif %}" class="{% if url == 'lista_ordenes' or url == 'editar_ot' %}activo{% endif %}">{% if rol_usuario == "Bodega" %}{% icono "bodega" %}OT esperando repuesto{% else %}{% icono "ot" %}Órdenes de trabajo{% endif %}</a>
+      {% endif %}
+      {# Solo se muestra si el usuario tiene ese permiso (el servidor lo vuelve a revisar: ocultar no basta). #}
+      {% if perms.core.view_activo %}
+        {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+        <a href="{% url 'lista_activos' %}" class="{% if url == 'lista_activos' or url == 'hoja_vida' or url == 'documentos_activo' or url == 'activo_editar' %}activo{% endif %}">{% icono "equipos" %}{% if rol_usuario == "Operador" %}Mis equipos{% else %}Equipos{% endif %}</a>
+      {% endif %}
+      {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+      {% if rol_usuario != "Operador" and perms.core.view_activo %}
+        {# Solo se muestra si se cumple: url == 'consulta_flota'. #}
+        <a href="{% url 'consulta_flota' %}" class="{% if url == 'consulta_flota' %}activo{% endif %}">{% icono "flota" %}Consulta de flota</a>
+      {% endif %}
+      {# Solo se muestra si el usuario tiene ese permiso (el servidor lo vuelve a revisar: ocultar no basta). #}
+      {% if perms.core.add_asignacion %}
+        {# Solo se muestra si se cumple: url == 'asignaciones'. #}
+        <a href="{% url 'asignaciones' %}" class="{% if url == 'asignaciones' %}activo{% endif %}">{% icono "asignaciones" %}Asignaciones</a>
+      {% endif %}
+      {# Solo se muestra si se cumple: url == 'avisos'. #}
+      <a href="{% url 'avisos' %}" class="{% if url == 'avisos' %}activo{% endif %}">{% icono "avisos" %}Avisos{% if avisos_sin_leer %} <span class="contador">{{ avisos_sin_leer }}</span>{% endif %}</a>
+
+      {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+      {% if rol_usuario == "Administrador" %}
+        <span class="menu-seccion">Configuración</span>
+        {# Solo se muestra si se cumple: url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar'. #}
+        <a href="{% url 'usuarios' %}" class="{% if url == 'usuarios' or url == 'usuario_nuevo' or url == 'usuario_editar' %}activo{% endif %}">{% icono "usuarios" %}Usuarios y roles</a>
+        {# Solo se muestra si se cumple: url == 'activo_nuevo'. #}
+        <a href="{% url 'activo_nuevo' %}" class="{% if url == 'activo_nuevo' %}activo{% endif %}">{% icono "agregar" %}Registrar equipo</a>
+        {# Solo se muestra si se cumple: clave == 'contratos'. #}
+        <a href="{% url 'catalogo' 'contratos' %}" class="{% if clave == 'contratos' %}activo{% endif %}">{% icono "contratos" %}Contratos</a>
+        {# Solo se muestra si se cumple: clave == 'tipos-equipo'. #}
+        <a href="{% url 'catalogo' 'tipos-equipo' %}" class="{% if clave == 'tipos-equipo' %}activo{% endif %}">{% icono "tipos" %}Tipos de equipo</a>
+        {# Solo se muestra si se cumple: clave == 'tipos-documento'. #}
+        <a href="{% url 'catalogo' 'tipos-documento' %}" class="{% if clave == 'tipos-documento' %}activo{% endif %}">{% icono "documento" %}Tipos de documento</a>
+        <span class="menu-seccion">Control</span>
+        {# Solo se muestra si se cumple: url == 'auditoria'. #}
+        <a href="{% url 'auditoria' %}" class="{% if url == 'auditoria' %}activo{% endif %}">{% icono "auditoria" %}Auditoría</a>
+        {# Solo se muestra si se cumple: url == 'mensajes'. #}
+        <a href="{% url 'mensajes' %}" class="{% if url == 'mensajes' %}activo{% endif %}">{% icono "mensajes" %}Mensajes del sistema</a>
+      {% endif %}
+
+      <span class="menu-seccion">Mi cuenta</span>
+      {# Solo se muestra si se cumple: url == 'mi_cuenta' or url == 'cambiar_clave'. #}
+      <a href="{% url 'mi_cuenta' %}" class="{% if url == 'mi_cuenta' or url == 'cambiar_clave' %}activo{% endif %}">{% icono "cuenta" %}Correo y contraseña</a>
+      {# Solo se muestra si se cumple: url == 'ayuda'. #}
+      <a href="{% url 'ayuda' %}" class="{% if url == 'ayuda' %}activo{% endif %}">{% icono "ayuda" %}Ayuda: ¿cómo se usa?</a>
+    </nav>
+    {% endwith %}
+    <div class="velo" hidden></div>
+
+    <main class="contenido" id="contenido">
+      {# Inserta el trozo reutilizable core/_mensajes.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_mensajes.html" %}
+      {# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+      {% block contenido %}{% endblock %}
+    </main>
+  </div>
+{% endblock %}
+{# JavaScript del sitio (app.js): ayudas en pantalla; las reglas reales están en el servidor. #}
+<script src="{% static 'core/app.js' %}?v=3.5"></script>
+</body>
+</html>

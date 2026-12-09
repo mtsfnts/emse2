@@ -1,0 +1,52 @@
+{# ─ PLANTILLA core/auditoria.html: página HTML que Django rellena con datos (la muestra la vista auditoria en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Auditoría solo de lectura con filtros por GET (se pueden guardar o compartir) y paginación, porque la tabla crece mucho. No hay botones de editar ni borrar. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Auditoría{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <b>Auditoría</b></div>
+<div class="titulo-fila"><h1>Registro de auditoría</h1>
+  <a class="btn secundario" href="{% querystring formato='csv' pagina=None %}">{% icono "descargar" %} Descargar para Excel</a></div>
+<p class="explicacion">{% icono "ayuda" %} Cada acción importante queda registrada con quién la hizo y cuándo. Este registro solo se consulta: nadie puede modificarlo ni borrarlo.</p>
+
+{# Formulario de búsqueda o filtro (GET): los filtros quedan en la dirección, así se puede compartir o volver atrás. #}
+<form class="tarjeta filtros" method="get">
+  {# Campo 'q' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+  <div class="crece">{{ form.q.label_tag }}{{ form.q }}</div>
+  {# Campo 'usuario' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+  <div>{{ form.usuario.label_tag }}{{ form.usuario }}</div>
+  {# Campo 'operacion' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+  <div>{{ form.operacion.label_tag }}{{ form.operacion }}</div>
+  {# Campo 'desde' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+  <div>{{ form.desde.label_tag }}{{ form.desde }}</div>
+  {# Campo 'hasta' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+  <div>{{ form.hasta.label_tag }}{{ form.hasta }}</div>
+  <div class="botones-filtro"><button class="btn primario" type="submit">Filtrar</button>
+    {# Solo se muestra si se cumple: filtrado. #}
+    {% if filtrado %}<a class="btn secundario" href="{% url 'auditoria' %}">Limpiar</a>{% endif %}</div>
+</form>
+
+<div class="tabla-scroll mt"><table id="tabla-auditoria">
+  <thead><tr><th>Fecha</th><th>Usuario</th><th>Operación</th><th>Registro</th><th>Detalle</th></tr></thead>
+  <tbody>
+  {# Repite este bloque por cada r de registros. #}
+  {% for r in registros %}
+    <tr><td class="nowrap">{{ r.fecha|date:"d-m-Y H:i" }}</td>
+      <td>{{ r.usuario.get_full_name|default:r.usuario|default:"Sistema" }}</td>
+      <td>{{ r.operacion }}</td><td>{{ r.entidad }}</td><td>{{ r.detalle|default:"—" }}</td></tr>
+  {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+  {% empty %}
+    {# Solo se muestra si se cumple: filtrado. #}
+    <tr><td colspan="5" class="vacio">No hay registros{% if filtrado %} con esos filtros{% endif %}.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{# Inserta el trozo reutilizable core/_paginacion.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_paginacion.html" %}
+{% endblock %}

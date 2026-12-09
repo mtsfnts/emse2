@@ -1,0 +1,16 @@
+{# ─ PLANTILLA core/enlace_vencido.html: página HTML que Django rellena con datos (la muestra la vista archivo_privado en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Página clara cuando un enlace de archivo venció (10 minutos): explica qué pasó y cómo pedir uno nuevo, en vez de un error genérico. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Enlace vencido{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<div class="tarjeta form-movil">
+  <h1>El enlace al archivo venció</h1>
+  <p>Por seguridad, los enlaces a fotos y documentos duran pocos minutos. Vuelva a la página anterior y ábralo de nuevo.</p>
+  {# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+  <a class="btn primario" href="{% url 'panel' %}">Volver al panel</a>
+</div>
+{% endblock %}

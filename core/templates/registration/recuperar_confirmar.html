@@ -1,0 +1,30 @@
+{# ─ PLANTILLA registration/recuperar_confirmar.html: página HTML que Django rellena con datos (la muestra la vista RecuperarConfirmarView en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Si el enlace ya se usó o venció, se muestra un mensaje claro en vez del formulario, con la opción de pedir uno nuevo. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Nueva contraseña{% endblock %}
+{# Bloque 'cuerpo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block cuerpo %}
+<div class="login-fondo"><div class="login-caja"><div class="tarjeta">
+  <div class="logo">SIGA EMSE</div>
+  {# Solo se muestra si se cumple: validlink. #}
+  {% if validlink %}
+    <h1 style="text-align:center;font-size:18px">Cree su nueva contraseña</h1>
+    {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+    <form method="post" novalidate>{% csrf_token %}
+      {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_campo.html" with campo=form.new_password1 %}
+      {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_campo.html" with campo=form.new_password2 %}
+      <button class="btn primario" type="submit">Guardar contraseña</button>
+    </form>
+  {% else %}
+    <h1 style="text-align:center;font-size:18px">El enlace ya no es válido</h1>
+    <p id="enlace-invalido">El enlace de recuperación ya se usó o venció. Solicite uno nuevo.</p>
+    {# Enlace armado con el nombre de la ruta 'recuperar' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a class="btn primario" style="width:100%;text-align:center" href="{% url 'recuperar' %}">Solicitar otro enlace</a>
+  {% endif %}
+</div></div></div>
+{% endblock %}

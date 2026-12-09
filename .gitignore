@@ -1,0 +1,29 @@
+# Secretos y configuración local (RN-08)
+.env
+*.env
+!.env.example
+.clave_local
+.pruebas.sqlite3
+
+# Datos locales: base de datos, archivos subidos y respaldos
+db.sqlite3
+*.sqlite3
+media/
+staticfiles/
+_respaldo*/
+*.zip
+
+# Capturas de evidencia: pueden contener datos reales de la empresa
+evidencias/
+
+# Python y entorno
+venv/
+.venv/
+__pycache__/
+*.pyc
+.coverage
+htmlcov/
+
+# Sistema
+.DS_Store
+Thumbs.db

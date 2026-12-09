@@ -1,0 +1,23 @@
+{# ─ PLANTILLA core/_costos_ot.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Parcial del desglose T1-T5 de una OT, compartido por la OT y la hoja de vida: los costos se muestran siempre con la misma tabla y el mismo cálculo (models.costos_por_categoria). Solo se incluye para roles que ven costos. #}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+<div class="tabla-scroll"><table id="costos-categoria-ot">
+  <tr><th>Categoría</th><th class="num">Costo real</th></tr>
+  {# Repite este bloque por cada nombre, monto de costos.filas. #}
+  {% for nombre, monto in costos.filas %}<tr><td>{{ nombre }}</td><td class="num">{{ monto|pesos }}</td></tr>{% endfor %}
+  {# Solo se muestra si se cumple: costos.total is None. #}
+  <tr><th>Total (T1 a T5)</th><th class="num" id="total-ot">{% if costos.total is None %}{% estado "espera" "Incompleto" %} faltan {{ costos.pendientes }} costo(s) real(es){% else %}{{ costos.total|pesos }}{% endif %}</th></tr>
+  <tr><td>Costo estimado al abrir</td><td class="num">{{ ot.costo_estimado|pesos }}</td></tr>
+</table></div>
+{# Solo se muestra si se cumple: aprobaciones. #}
+{% if aprobaciones %}
+  <h3 class="mt">Historial de aprobación de costo</h3>
+  <ul class="lista-simple" id="historial-aprobaciones">
+    {# Repite este bloque por cada a de aprobaciones. #}
+    {% for a in aprobaciones %}<li><span>{{ a.solicitada_en|date:"d-m-Y H:i" }} · real {{ a.monto_real|pesos }} vs estimado {{ a.monto_estimado|pesos }}{% if a.motivo %} — {{ a.motivo }}{% endif %}
+      {# Solo se muestra si se cumple: a.resuelta_por. #}
+      {% if a.resuelta_por %}<br><small>{{ a.resuelta_por.get_full_name|default:a.resuelta_por }}, {{ a.resuelta_en|date:"d-m-Y H:i" }}</small>{% endif %}</span>{% estado a.estado a.get_estado_display %}</li>{% endfor %}
+  </ul>
+{% endif %}

@@ -1,0 +1,17 @@
+{# ─ PLANTILLA registration/recuperar_listo.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Confirmación final con enlace al login: cierra el flujo y le dice al usuario qué hacer después. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Contraseña actualizada{% endblock %}
+{# Bloque 'cuerpo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block cuerpo %}
+<div class="login-fondo"><div class="login-caja"><div class="tarjeta">
+  <div class="logo">SIGA EMSE</div>
+  <h1 style="text-align:center;font-size:18px">Contraseña actualizada</h1>
+  <p>Ya puede ingresar con su nueva contraseña. Le enviamos un aviso a su correo.</p>
+  {# Enlace armado con el nombre de la ruta 'login' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+  <a class="btn primario" style="width:100%;text-align:center" href="{% url 'login' %}">Ingresar</a>
+</div></div></div>
+{% endblock %}

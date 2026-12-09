@@ -1,0 +1,30 @@
+# RN-07: la suite de pruebas corre sola en cada push y en cada pull request.
+name: Pruebas SIGA EMSE
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${{ secrets.DJANGO_SECRET_KEY || 'clave-solo-para-ci-no-es-secreta' }}
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Revisar configuración y migraciones
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Ejecutar la suite con cobertura
+        run: |
+          coverage run manage.py test core -v 2
+          coverage report

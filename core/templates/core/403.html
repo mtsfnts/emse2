@@ -1,0 +1,21 @@
+{# ─ PLANTILLA core/403.html: página HTML que Django rellena con datos (la muestra la vista acceso_denegado en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Página 403 propia, con lenguaje simple y un botón para volver al panel: el usuario entiende que no tiene permiso (no que el sistema falló). No muestra detalles técnicos ni confirma qué existe detrás. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Acceso denegado{% endblock %}
+
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+<div class="msg error" role="alert" style="max-width:640px">
+  <div class="icono">⊘</div>
+  <div class="texto">
+    <b>Acceso denegado</b>
+    No tiene permisos para realizar esta operación. Contacte al administrador.
+  </div>
+</div>
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<p class="mt"><a class="btn secundario" href="{% url 'panel' %}">Volver al panel principal</a></p>
+{% endblock %}

@@ -1,0 +1,101 @@
+{# ─ PLANTILLA core/contrato_detalle.html: página HTML que Django rellena con datos (la muestra la vista contrato_detalle en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? v2.3: ficha completa del contrato en una página propia (se abre al pinchar el contrato en la lista): datos y acciones arriba, y luego 4 bloques en el orden en que se consultan: qué equipos tiene hoy, quiénes trabajan, qué equipos pasaron por él (historial) y cuánto se ha gastado (OT). Cada bloque es una tabla para leerla de un vistazo e imprimirla. #}
+{% extends "core/base.html" %}
+{% load siga %}
+{% block titulo %}Contrato {{ contrato.numero }}{% endblock %}
+{% block contenido %}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › Configuración › <a href="{% url 'catalogo' 'contratos' %}">Contratos</a> › <b>{{ contrato.numero }}</b></div>
+
+{# Encabezado: nombre, estado y acciones (antes estaban en cada fila de la lista y se cortaban a la derecha). #}
+<div class="titulo-fila">
+  <h1>{{ contrato.denominacion }} <small class="nota">{{ contrato.numero }}</small></h1>
+  <div class="acciones-fila">
+    {% if contrato.activo %}{% estado "vigente" "Vigente" %}{% else %}{% estado "suspendida" "Desactivado" %}{% endif %}
+    <a class="btn chico secundario" href="{% url 'catalogo_editar' 'contratos' contrato.pk %}">{% icono "editar" %} Editar</a>
+    {# Activar / Desactivar: mismo formulario de la lista, con volver=ficha para regresar a esta página. #}
+    {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+    <form method="post" action="{% url 'catalogo_activar' 'contratos' contrato.pk %}">{% csrf_token %}
+      <input type="hidden" name="volver" value="ficha">
+      <button class="btn chico {% if contrato.activo %}peligro{% else %}secundario{% endif %}" type="submit"
+        {% if contrato.activo %}data-preguntar="¿Desactivar «{{ contrato.numero }}»? Se conserva el historial y puede volver a activarlo cuando quiera."{% endif %}>
+        {% if contrato.activo %}Desactivar{% else %}Activar{% endif %}</button>
+    </form>
+    <button class="btn chico secundario" type="button" onclick="window.print()">Imprimir / PDF</button>
+  </div>
+</div>
+
+{# Resumen en números: lo primero que se pregunta de un contrato. #}
+<div class="grid grid-4 mt">
+  <div class="tarjeta kpi"><b>{{ vigentes_hoy|length }}</b><span>Equipos asignados hoy</span></div>
+  <div class="tarjeta kpi"><b>{{ personas|length }}</b><span>Personas</span></div>
+  <div class="tarjeta kpi"><b>{{ asignaciones|length }}</b><span>Asignaciones en el historial</span></div>
+  <div class="tarjeta kpi{% if pendientes %} alerta{% endif %}"><b>{{ total_real|pesos }}</b><span>Costo real de mantención{% if pendientes %} · incompleto ({{ pendientes }} ítem(s) sin costo){% endif %}</span></div>
+</div>
+
+{# 1. EQUIPOS HOY: cada fila lleva a la hoja de vida del equipo. #}
+<section class="tarjeta mt">
+  <h2>Equipos asignados hoy</h2>
+  <div class="tabla-scroll"><table id="tabla-equipos-hoy">
+    <tr><th>Código</th><th>Equipo</th><th>Tipo</th><th>Desde</th><th>Hasta</th><th>Estado del equipo</th></tr>
+    {% for a in vigentes_hoy %}
+      <tr class="fila-enlace" data-href="{% url 'hoja_vida' a.activo.pk %}">
+        <td><a href="{% url 'hoja_vida' a.activo.pk %}"><b>{{ a.activo.codigo }}</b></a></td>
+        <td>{{ a.activo.nombre }}</td><td>{{ a.activo.tipo }}</td>
+        <td>{{ a.desde|date:"d-m-Y" }}</td><td>{{ a.hasta|date:"d-m-Y" }}</td>
+        <td>{% estado a.activo.estado a.activo.get_estado_display %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="vacio">El contrato no tiene equipos asignados hoy.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+{# 2. PERSONAS que trabajan en el contrato (los operadores ven solo los equipos de sus contratos). #}
+<section class="tarjeta mt">
+  <h2>Personas del contrato</h2>
+  <div class="tabla-scroll"><table id="tabla-personas">
+    <tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Estado</th></tr>
+    {% for u, rol in personas %}
+      <tr><td>{{ u.get_full_name|default:u.username }}</td><td>{{ u.username }}</td><td>{{ rol|default:"—" }}</td>
+        <td>{% if u.is_active %}{% estado "vigente" "Activa" %}{% else %}{% estado "suspendida" "Desactivada" %}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="4" class="vacio">No hay personas asociadas a este contrato.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+{# 3. HISTORIAL DE ASIGNACIONES: todos los equipos que pasaron por el contrato (incluye terminadas y suspendidas). #}
+<section class="tarjeta mt">
+  <h2>Historial de asignaciones</h2>
+  <div class="tabla-scroll"><table id="tabla-historial-contrato">
+    <tr><th>Equipo</th><th>Desde</th><th>Hasta</th><th class="num">Días</th><th>Estado</th><th>Motivo de suspensión</th><th>Asignado por</th></tr>
+    {% for a in asignaciones %}
+      <tr>
+        <td><a href="{% url 'hoja_vida' a.activo.pk %}"><b>{{ a.activo.codigo }}</b></a> {{ a.activo.nombre }}</td>
+        <td>{{ a.desde|date:"d-m-Y" }}</td><td>{{ a.hasta|date:"d-m-Y" }}</td>
+        <td class="num">{{ a.desde|dias_entre:a.hasta }}</td>
+        {# Actual / Programada / Terminada / Suspendida, con ícono + texto (no solo color). #}
+        <td>{% if a.estado == "suspendida" %}{% estado "suspendida" "Suspendida" %}{% elif a.desde <= hoy and a.hasta >= hoy %}{% estado "vigente" "Actual" %}{% elif a.desde > hoy %}{% estado "pendiente" "Programada" %}{% else %}{% estado "cerrada" "Terminada" %}{% endif %}</td>
+        <td>{{ a.motivo_suspension|default:"—" }}</td>
+        <td>{{ a.creada_por.get_full_name|default:a.creada_por }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="vacio">Este contrato todavía no tiene asignaciones.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+{# 4. ÓRDENES DE TRABAJO imputadas al contrato, con su costo real (el total no se presenta como final si falta algún costo). #}
+<section class="tarjeta mt">
+  <h2>Órdenes de trabajo del contrato</h2>
+  <div class="tabla-scroll"><table id="tabla-ot-contrato">
+    <tr><th>N° OT</th><th>Equipo</th><th>Tipo</th><th>Fecha</th><th>Responsable</th><th class="num">Costo real</th><th>Estado</th></tr>
+    {% for o in ordenes %}
+      <tr>
+        <td><a href="{% url 'editar_ot' o.pk %}"><b>{{ o.numero }}</b></a></td>
+        <td><a href="{% url 'hoja_vida' o.activo.pk %}">{{ o.activo.codigo }}</a></td>
+        <td>{{ o.get_tipo_display }}</td>
+        <td>{% if o.fecha_inicio %}{{ o.fecha_inicio|date:"d-m-Y" }}{% else %}{{ o.creada|date:"d-m-Y" }}{% endif %}</td>
+        <td>{{ o.responsable.get_full_name|default:o.responsable|default:"—" }}</td>
+        <td class="num">{{ o.total_real|pesos }}{% if not o.costo_completo %} {% estado "espera" "Incompleto" %}{% endif %}</td>
+        <td>{% estado o.estado o.get_estado_display %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="vacio">No hay órdenes de trabajo imputadas a este contrato.</td></tr>{% endfor %}
+  </table></div>
+</section>
+{% endblock %}

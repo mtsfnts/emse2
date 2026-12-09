@@ -1,0 +1,24 @@
+{# ─ PLANTILLA core/aviso_form.html: página HTML que Django rellena con datos (la muestra la vista crear_aviso en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? v2.3: cualquier usuario puede escribir un aviso. Primero elige el tipo de destino (persona, faena o rol) y luego el desplegable que corresponde; app.js oculta los otros dos para que la pantalla no confunda, pero sin JavaScript se ven los tres y el servidor igual revisa que el elegido esté lleno. Las listas ya vienen recortadas según el rol de quien escribe (AvisoManualForm). #}
+{% extends "core/base.html" %}
+{% block titulo %}Nuevo aviso{% endblock %}
+{% block contenido %}
+<h1>Nuevo aviso</h1>
+<p class="nota">El aviso aparece en la página «Avisos» de cada destinatario y también le llega por correo.</p>
+{# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+<form class="tarjeta form-movil" method="post" novalidate id="form-aviso">{% csrf_token %}
+  {% if form.non_field_errors %}<ul class="errorlist" role="alert">{% for e in form.non_field_errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}
+  <div class="campo radio-fila">
+    <span class="label">{{ form.destino.label }} *</span>
+    {{ form.destino }}
+  </div>
+  {# data-destino: app.js muestra solo el bloque del destino elegido. #}
+  <div data-destino="persona">{% include "core/_campo.html" with campo=form.usuario %}</div>
+  <div data-destino="faena">{% include "core/_campo.html" with campo=form.contrato %}</div>
+  <div data-destino="rol">{% include "core/_campo.html" with campo=form.rol %}</div>
+  {% include "core/_campo.html" with campo=form.titulo %}
+  {% include "core/_campo.html" with campo=form.texto %}
+  <div class="acciones"><a class="btn secundario" href="{% url 'avisos' %}">Cancelar</a><button class="btn primario" type="submit">Enviar aviso</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,27 @@
+{# ─ PLANTILLA core/mi_cuenta.html: página HTML que Django rellena con datos (la muestra la vista mi_cuenta en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Mi cuenta: el usuario solo cambia su correo (con aviso a la dirección nueva y a la anterior) y su contraseña. Nombre, RUT y rol los administra el Administrador, por eso no están en este formulario. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Mi cuenta{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<h1>Mi cuenta</h1>
+<div class="grid grid-2">
+  {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+  <form class="tarjeta" method="post" novalidate>{% csrf_token %}
+    <h2>Correo</h2>
+    <p class="nota">Al cambiarlo avisamos a la dirección nueva y a la anterior.</p>
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.email %}
+    <button class="btn primario mt" type="submit">Guardar correo</button>
+  </form>
+  <div class="tarjeta">
+    <h2>Contraseña</h2>
+    <p>Usuario: <b>{{ user.username }}</b> · Rol: <b>{{ rol_usuario }}</b></p>
+    {# Enlace armado con el nombre de la ruta 'cambiar_clave' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a class="btn secundario" href="{% url 'cambiar_clave' %}">Cambiar contraseña</a>
+  </div>
+</div>
+{% endblock %}

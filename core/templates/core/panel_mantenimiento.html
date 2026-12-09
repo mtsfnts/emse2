@@ -1,0 +1,98 @@
+{# ─ PLANTILLA core/panel_mantenimiento.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Panel de Mantenimiento: indicadores de flota, sus OT, OT sin responsable y reportes con falla para revisar; lo urgente arriba. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Panel de mantenimiento{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<h1>Panel de mantenimiento</h1>
+<p class="saludo">Hola, {{ user.first_name|default:user.username }}. Esto es lo que requiere su atención hoy.</p>
+{# Inserta el trozo reutilizable core/_accesos.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_accesos.html" %}
+<div class="grid grid-4">
+  <div class="tarjeta kpi"><b>{{ kpi_mis_ot }}</b><span>Mis OT abiertas</span></div>
+  <div class="tarjeta kpi alerta"><b>{{ kpi_alertas }}</b><span>Alertas preventivas</span></div>
+</div>
+{# v2.3: RESUMEN DE FLOTA con selector de tipo: al elegir, por ejemplo, «Camioneta», los cuadros cuentan solo camionetas. #}
+{# Formulario GET (no cambia datos) con data-autoenviar: se aplica apenas se elige, sin botón extra. #}
+<section class="tarjeta mt" aria-labelledby="titulo-resumen">
+  <form class="titulo-fila filtros" method="get" style="margin-bottom:10px">
+    <h2 id="titulo-resumen" style="margin:0">Resumen de la flota{% if tipo_resumen %}: {{ tipo_resumen.nombre }}{% endif %}</h2>
+    <div><label for="tipo-resumen">Tipo de equipo</label>
+      <select id="tipo-resumen" name="tipo" data-autoenviar>
+        <option value="">Toda la flota</option>
+        {% for t in tipos_resumen %}<option value="{{ t.pk }}" {% if tipo_resumen.pk == t.pk %}selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+      </select></div>
+  </form>
+  {% include "core/_resumen_flota.html" with tipo_param=tipo_resumen.pk|default_if_none:"" q="" estado="" asignados=False %}
+</section>
+{# Inserta el trozo reutilizable core/_avisos.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_avisos.html" %}
+
+<div class="grid grid-2 mt">
+  <section class="tarjeta">
+    <h2>Alertas preventivas (umbral de aviso alcanzado)</h2>
+    <div class="tabla-scroll">
+      <table id="alertas">
+        <tr><th>Equipo</th><th class="num">Lectura</th><th class="num">Mantención a</th><th></th></tr>
+        {# Repite este bloque por cada a de alertas. #}
+        {% for a in alertas %}
+          {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+          <tr><td><a href="{% url 'hoja_vida' a.pk %}">{{ a }}</a></td><td class="num">{{ a.lectura_actual|miles }} {{ a.unidad }}</td>
+              <td class="num">{{ a.proxima_mantencion|miles }} {{ a.unidad }}</td>
+              {# Solo se muestra si se cumple: a.tiene_ot_preventiva_abierta. #}
+              <td>{% if a.tiene_ot_preventiva_abierta %}{% estado "ejecucion" "OT creada" %}{% else %}<a class="btn chico primario" href="{% url 'crear_ot_preventiva' a.pk %}">Crear OT</a>{% endif %}</td></tr>
+        {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+        {% empty %}<tr><td colspan="4" class="vacio">No hay alertas pendientes.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </section>
+  <section class="tarjeta">
+    <h2>Mis órdenes de trabajo</h2>
+    <ul class="lista-simple" id="mis-ot">
+      {# Repite este bloque por cada ot de mis_ot. #}
+      {% for ot in mis_ot %}
+        {# Enlace armado con el nombre de la ruta 'editar_ot' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <li><span><a href="{% url 'editar_ot' ot.pk %}">{{ ot.numero }}</a> · {{ ot.activo }}<br><small>{{ ot.diagnostico|truncatechars:45 }}</small></span>
+            {% estado ot.estado ot.get_estado_display %}</li>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<li class="vacio">No tienes órdenes asignadas.</li>{% endfor %}
+    </ul>
+    {# Solo se muestra si se cumple: ot_sin_responsable. #}
+    {% if ot_sin_responsable %}
+      <h2 class="mt">Sin responsable asignado</h2>
+      <ul class="lista-simple">
+        {# Repite este bloque por cada ot de ot_sin_responsable. #}
+        {% for ot in ot_sin_responsable %}
+          {# Enlace armado con el nombre de la ruta 'editar_ot' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+          <li><span><a href="{% url 'editar_ot' ot.pk %}">{{ ot.numero }}</a> · {{ ot.activo }}</span>{% estado ot.estado ot.get_estado_display %}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </section>
+</div>
+
+<section class="tarjeta mt">
+  <h2>Reportes de terreno por revisar</h2>
+  <div class="tabla-scroll">
+    <table id="reportes-revisar">
+      <tr><th>Fecha</th><th>Equipo</th><th>Condición</th><th>Ítems observados</th><th>Observación</th><th>Operador</th></tr>
+      {# Repite este bloque por cada l de reportes_revisar. #}
+      {% for l in reportes_revisar %}
+        {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <tr><td>{{ l.fecha|date:"d-m-Y H:i" }}</td><td><a href="{% url 'hoja_vida' l.activo.pk %}?tab=lecturas">{{ l.activo.codigo }}</a></td>
+            {# Solo se muestra si se cumple: l.condicion == 'falla'. #}
+            <td>{% if l.condicion == 'falla' %}{% estado "espera" l.get_condicion_display %}{% else %}{% estado "observado" l.get_condicion_display %}{% endif %}</td>
+            {# Repite este bloque por cada clave, valor de l.checklist.items. #}
+            <td>{% for clave, valor in l.checklist.items %}{% if valor == "observado" %}<span class="etiqueta espera">! {{ clave|capfirst }}</span> {% endif %}{% endfor %}</td>
+            <td>{{ l.observaciones|default:"—"|truncatechars:60 }}</td><td>{{ l.autor.get_full_name|default:l.autor }}</td></tr>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<tr><td colspan="6" class="vacio">No hay reportes con observaciones o fallas.</td></tr>{% endfor %}
+    </table>
+  </div>
+</section>
+{% endblock %}

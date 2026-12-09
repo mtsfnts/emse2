@@ -1,0 +1,73 @@
+{# ─ PLANTILLA core/panel_operador.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Panel del Operador pensado para el celular: sus equipos, si ya reportó hoy y un botón grande al reporte de entrega. Nunca muestra costos. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Mi jornada{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Panel del Operador: entrega del equipo al final de la jornada. Sin costos (RQ-22). #}
+<h1>Mi jornada</h1>
+<p class="saludo">Hola, {{ user.first_name|default:user.username }}.
+  {# Repite este bloque por cada c de contratos. #}
+  {% if contratos %} Contrato{{ contratos|length|pluralize }}: <b>{% for c in contratos %}{{ c.denominacion }}{% if not forloop.last %}, {% endif %}{% endfor %}</b>.{% endif %}
+  Hoy registraste {{ reportes_hoy }} reporte{{ reportes_hoy|pluralize }}. Hora de corte: {{ corte }} h.</p>
+
+{# Enlace armado con el nombre de la ruta 'reporte_entrega' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<a class="accion-grande" href="{% url 'reporte_entrega' %}">
+  <div><b>Nuevo reporte de entrega</b><span>Lectura, condición del equipo, revisión y fotos al terminar la jornada</span></div>
+  {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+  <div class="flecha" aria-hidden="true">›</div>
+</a>
+{# Inserta el trozo reutilizable core/_avisos.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_avisos.html" %}
+
+<div class="grid grid-2 mt">
+  <section class="tarjeta">
+    <h2>Mis últimos reportes</h2>
+    <ul class="lista-simple" id="mis-reportes">
+      {# Repite este bloque por cada l de ultimos_reportes. #}
+      {% for l in ultimos_reportes %}
+        <li><span><b>{{ l.activo.codigo }}</b> · {{ l.valor|miles }} {{ l.activo.unidad }}<br><small>{{ l.fecha|date:"d-m-Y H:i" }}</small></span>
+            {# Solo se muestra si se cumple: l.condicion == 'falla'. #}
+            {% if l.condicion == 'falla' %}{% estado "espera" l.get_condicion_display %}{% elif l.condicion == 'operativo' %}{% estado "disponible" l.get_condicion_display %}{% else %}{% estado "observado" l.get_condicion_display %}{% endif %}</li>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<li class="vacio">Aún no has registrado reportes.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="tarjeta">
+    <h2>Fallas y observaciones que reporté</h2>
+    <ul class="lista-simple" id="mis-fallas">
+      {# Repite este bloque por cada l de mis_fallas. #}
+      {% for l in mis_fallas %}
+        <li><span><b>{{ l.activo.codigo }}</b> · {{ l.observaciones|truncatechars:50 }}<br><small>{{ l.fecha|date:"d-m-Y" }}</small></span>
+            {# Repite este bloque por cada ot de l.ordenes_generadas.all. #}
+            <span>{% for ot in l.ordenes_generadas.all %}{% estado ot.estado ot.get_estado_display %} <small>{{ ot.numero }}</small>{% empty %}<span class="etiqueta">Sin OT</span>{% endfor %}</span></li>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<li class="vacio">No has reportado fallas ni observaciones.</li>{% endfor %}
+    </ul>
+    <p class="nota">Cuando reportas una falla se crea una orden de trabajo y aquí ves en qué estado está.</p>
+  </section>
+</div>
+
+<section class="tarjeta mt">
+  <div class="titulo-fila" style="margin-bottom:8px"><h2 style="margin:0">Equipos de mis contratos ({{ total_equipos }})</h2>
+    {# Enlace armado con el nombre de la ruta 'lista_activos' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a class="btn chico secundario" href="{% url 'lista_activos' %}">Ver todos</a></div>
+  <div class="tabla-scroll">
+    <table id="mis-equipos">
+      <tr><th>Equipo</th><th class="ocultar-movil">Contrato</th><th class="num">Última lectura</th><th>Estado</th></tr>
+      {# Repite este bloque por cada a de equipos. #}
+      {% for a in equipos %}
+        {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <tr><td><a href="{% url 'hoja_vida' a.pk %}">{{ a }}</a></td><td class="ocultar-movil">{{ a.contrato.denominacion|default:"—" }}</td>
+            <td class="num">{{ a.lectura_actual|miles }} {{ a.unidad }}</td><td>{% estado a.estado a.get_estado_display %}</td></tr>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<tr><td colspan="4" class="vacio">No tienes equipos asignados hoy.</td></tr>{% endfor %}
+    </table>
+  </div>
+</section>
+{% endblock %}

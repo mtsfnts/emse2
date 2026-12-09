@@ -1,0 +1,171 @@
+{# ─ PLANTILLA core/editar_ot.html: página HTML que Django rellena con datos (la muestra la vista editar_ot en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Toda la OT en una pantalla: datos, repuestos (formset con filas que se agregan sin recargar), costos y evidencias. Dos botones: Guardar (avance) y Validar y cerrar (con ventana de confirmación), porque cerrar no se puede deshacer. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}{{ ot.numero }}{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <a href="{% url 'lista_ordenes' %}">Órdenes de trabajo</a> › <b>{{ ot.numero }}</b></div>
+<div class="titulo-fila">
+  {# Solo se muestra si se cumple: solo_lectura. #}
+  <h1>{% if solo_lectura %}Orden de trabajo{% else %}Editar orden de trabajo{% endif %} {{ ot.numero }}</h1>
+  {% estado ot.estado ot.get_estado_display %}
+</div>
+
+{# Solo se muestra si se cumple: solo_lectura. #}
+{% if solo_lectura %}
+  <div class="tarjeta">
+    <div class="tabla-scroll"><table>
+      {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <tr><th>Equipo</th><td><a href="{% url 'hoja_vida' ot.activo.pk %}">{{ ot.activo }}</a></td><th>Tipo</th><td>{{ ot.get_tipo_display }}</td></tr>
+      <tr><th>Contrato imputado</th><td>{{ ot.contrato|default:"—" }}</td><th>Lectura al cierre</th><td>{{ ot.lectura_al_cierre|miles }} {{ ot.activo.unidad }}</td></tr>
+      <tr><th>Responsable</th><td>{{ ot.responsable.get_full_name|default:ot.responsable|default:"—" }}</td>
+          <th>Fechas</th><td>{{ ot.fecha_inicio|date:"d-m-Y"|default:"—" }} / {{ ot.fecha_termino|date:"d-m-Y"|default:"—" }}</td></tr>
+      {# Solo se muestra si se cumple: ot.lectura_origen. #}
+      {% if ot.lectura_origen %}<tr><th>Origen</th><td colspan="3">Reporte de entrega del {{ ot.lectura_origen.fecha|date:"d-m-Y H:i" }} ({{ ot.lectura_origen.valor|miles }} {{ ot.activo.unidad }})</td></tr>{% endif %}
+      <tr><th>Diagnóstico</th><td colspan="3">{{ ot.diagnostico|linebreaksbr }}</td></tr>
+      <tr><th>Trabajos realizados</th><td colspan="3">{{ ot.trabajos_realizados|linebreaksbr }}</td></tr>
+    </table></div>
+    <h2 class="mt">Repuestos y servicios</h2>
+    <div class="tabla-scroll"><table>
+      <tr><th>Categoría</th><th>Ítem</th><th>Proveedor</th><th>Cant.</th><th class="num">Costo previsto</th><th class="num">Costo real</th><th>Estado</th></tr>
+      {# Repite este bloque por cada i de ot.items.all. #}
+      {% for i in ot.items.all %}
+        <tr><td>{{ i.get_categoria_display }}</td><td>{{ i.descripcion }}</td><td>{{ i.proveedor }}</td><td>{{ i.cantidad }}</td>
+            {# Solo se muestra si se cumple: i.costo_real is not None. #}
+            <td class="num">{{ i.costo_previsto|pesos }}</td><td class="num">{% if i.costo_real is not None %}{{ i.costo_real|pesos }}{% else %}Pendiente{% endif %}</td>
+            <td>{{ i.get_estado_display }}</td></tr>
+      {% endfor %}
+    </table></div>
+    <h2 class="mt">Costos</h2>
+    {# Inserta el trozo reutilizable core/_costos_ot.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_costos_ot.html" %}
+  </div>
+{% else %}
+{# Formulario que ENVÍA datos (POST): la vista los valida en forms.py antes de guardar. #}
+<form class="tarjeta" method="post" enctype="multipart/form-data" novalidate>
+  {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+  {% csrf_token %}
+  <div class="fila">
+    <div class="campo"><label for="equipo-ro">Equipo</label><input id="equipo-ro" type="text" value="{{ ot.activo }} (no editable)" readonly></div>
+    <div class="campo"><label for="contrato-ro">Contrato imputado</label><input id="contrato-ro" type="text" value="{{ ot.contrato|default:'Sin contrato' }} (fijo desde la apertura)" readonly></div>
+  </div>
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.tipo %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.estado %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.responsable %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.costo_estimado %}
+  </div>
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.fecha_inicio %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.fecha_termino %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.lectura_al_cierre %}
+  </div>
+  {# Solo se muestra si se cumple: ot.tipo == "preventiva". #}
+  <p class="ayuda">Lectura vigente del equipo: {{ ot.activo.lectura_actual|miles }} {{ ot.activo.unidad }}. Al cerrar, {% if ot.tipo == "preventiva" %}la pauta se recalcula desde la lectura de cierre{% else %}la lectura de cierre actualiza la del equipo{% endif %}.</p>
+
+  {# Solo se muestra si se cumple: ot.lectura_origen. #}
+  {% if ot.lectura_origen %}<p class="nota">Creada desde el reporte de entrega del {{ ot.lectura_origen.fecha|date:"d-m-Y H:i" }} ({{ ot.lectura_origen.valor|miles }} {{ ot.activo.unidad }}).</p>{% endif %}
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.diagnostico %}
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.trabajos_realizados %}
+
+  <span class="label mt">Repuestos y servicios (bodega registra el costo real)</span>
+  {{ items.management_form }}
+  {{ items.non_form_errors }}
+  <div class="tabla-scroll">
+    <table id="tabla-items">
+      <thead>
+        <tr><th>Categoría</th><th>Ítem</th><th>Proveedor</th><th>Cant.</th><th>Costo previsto</th><th>Costo real</th><th>Estado</th><th>Quitar</th></tr>
+      </thead>
+      <tbody>
+        {# Repite este bloque por cada f de items. #}
+        {% for f in items %}
+          <tr>
+            {# Repite este bloque por cada hidden de f.hidden_fields. #}
+            {% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
+            <td>{{ f.categoria }}</td>
+            <td>{{ f.descripcion }}{{ f.descripcion.errors }}</td>
+            <td>{{ f.proveedor }}</td>
+            <td style="width:80px">{{ f.cantidad }}</td>
+            <td>{{ f.costo_previsto }}{{ f.costo_previsto.errors }}</td>
+            <td>{{ f.costo_real }}{{ f.costo_real.errors }}</td>
+            <td>{{ f.estado }}</td>
+            <td style="text-align:center">{{ f.DELETE }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <template id="plantilla-item">
+    <tr>
+      {% with f=items.empty_form %}
+        {# Repite este bloque por cada hidden de f.hidden_fields. #}
+        {% for hidden in f.hidden_fields %}{{ hidden }}{% endfor %}
+        <td>{{ f.categoria }}</td><td>{{ f.descripcion }}</td><td>{{ f.proveedor }}</td><td style="width:80px">{{ f.cantidad }}</td>
+        <td>{{ f.costo_previsto }}</td><td>{{ f.costo_real }}</td><td>{{ f.estado }}</td><td style="text-align:center">{{ f.DELETE }}</td>
+      {% endwith %}
+    </tr>
+  </template>
+  <div class="acciones" style="margin-top:8px">
+    <button id="agregar-item" class="btn chico secundario" type="button">+ Agregar repuesto / servicio</button>
+  </div>
+
+  <div class="grid grid-2 mt">
+    {# Inserta el trozo reutilizable core/_costos_ot.html (se escribe una vez y se usa en varias páginas). #}
+    <div>{% include "core/_costos_ot.html" %}</div>
+    <div>
+      <label for="evidencias">Evidencia</label>
+      {# Solo se muestra si se cumple: ot.evidencias.exists. #}
+      {% if ot.evidencias.exists %}
+        {# Repite este bloque por cada e de ot.evidencias.all. #}
+        <div class="miniaturas">{% for e in ot.evidencias.all %}{% enlace_archivo e.imagen as url_ev %}<a href="{{ url_ev }}" target="_blank" rel="noopener"><img src="{{ url_ev }}" alt="Evidencia {{ forloop.counter }}"></a>{% endfor %}</div>
+      {% endif %}
+      <input id="evidencias" type="file" name="evidencias" accept="image/jpeg,image/png,image/webp" multiple data-max-fotos="{{ fotos_disponibles }}">
+      <div class="ayuda">JPG, PNG o WEBP, hasta 5 MB cada una. Máximo 5 fotos por OT (ya tiene {{ ot.evidencias.count }}).</div>
+      {# Repite este bloque por cada e de evidencias.evidencias.errors. #}
+      {% if evidencias.evidencias.errors %}<ul class="errorlist" role="alert">{% for e in evidencias.evidencias.errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+  </div>
+
+  <div class="acciones">
+    {# Enlace armado con el nombre de la ruta 'lista_ordenes' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a class="btn secundario" href="{% url 'lista_ordenes' %}">Cancelar</a>
+    <span>
+      <button class="btn" type="submit" name="accion" value="guardar">Guardar cambios</button>
+      {# Solo se muestra si se cumple: puede_cerrar. #}
+      {% if puede_cerrar %}
+      <button class="btn primario" type="submit" name="accion" value="cerrar" data-confirmar="confirmar-cierre">Validar y cerrar OT</button>
+      {% endif %}
+    </span>
+  </div>
+  <p class="nota">Última modificación: {{ ot.modificada_por.get_full_name|default:ot.modificada_por|default:"—" }},
+    {{ ot.modificada|date:"d-m-Y H:i" }} (queda en auditoría). Una OT cerrada pasa a solo lectura.
+    {# Solo se muestra si se cumple: not puede_cerrar. #}
+    {% if not puede_cerrar %}Solo Mantenimiento cierra la OT.{% endif %}
+    Si el total supera en más de 15 % el costo estimado, el cierre espera la aprobación de administración.</p>
+</form>
+
+<dialog id="confirmar-cierre" class="modal">
+  <div class="cabecera">Confirmar cierre de {{ ot.numero }}</div>
+  <div class="cuerpo">Al cerrar la orden, sus datos y costos quedarán en solo lectura. ¿Desea continuar?</div>
+  <div class="pie">
+    <button class="btn secundario" type="button" data-cancelar>Cancelar</button>
+    <button class="btn primario" type="button" data-aceptar>Cerrar OT</button>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}

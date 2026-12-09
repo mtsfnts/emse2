@@ -1,0 +1,202 @@
+{# ─ PLANTILLA core/hoja_vida.html: página HTML que Django rellena con datos (la muestra la vista hoja_vida en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Hoja de vida con pestañas (mantenciones, lecturas, costos, documentos): mucha información sin una página eterna. Las pestañas de costos solo se dibujan si el rol puede verlos, y la vista además lo controla en el servidor. v2.3: pestaña «Dónde estuvo» (historial de contratos por los que pasó el equipo) y columna Contrato en las mantenciones, para ver dónde estaba el equipo en cada OT; ambas solo para roles que pueden ver asignaciones. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}{{ activo }}{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# RQ-07: hoja de vida con lecturas y fotos, OT, fallas y costos; filtrable por fecha y tipo #}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <a href="{% url 'lista_activos' %}">Equipos</a> › <b>{{ activo }}</b></div>
+
+<div class="ficha">
+  {# Solo se muestra si se cumple: activo.foto. #}
+  <div class="foto">{% if activo.foto %}<img src="{% enlace_archivo activo.foto %}" alt="Foto de {{ activo }}">{% else %}Sin foto{% endif %}</div>
+  <div class="tarjeta" style="flex:1">
+    <div class="titulo-fila" style="margin-bottom:8px">
+      <h1>{{ activo }}</h1>
+      <span>{% estado activo.estado activo.get_estado_display %}
+        {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+        {% if rol_usuario == "Administrador" %}<a class="btn chico secundario" href="{% url 'activo_editar' activo.pk %}">{% icono "editar" %} Editar ficha</a>{% endif %}</span>
+    </div>
+    <div class="tabla-scroll">
+      <table>
+        <tr><td>Tipo / marca / modelo</td><td>{{ activo.tipo }} · {{ activo.marca|default:"—" }} / {{ activo.modelo|default:"—" }}</td>
+            {# Solo se muestra si se cumple: activo.unidad == "h". #}
+            <td>{% if activo.unidad == "h" %}Horómetro{% else %}Kilometraje{% endif %} actual</td><td>{{ activo.lectura_actual|miles }} {{ activo.unidad }}</td></tr>
+        {# Solo se muestra si se cumple: activo.anio. #}
+        <tr><td>Año / combustible</td><td>{% if activo.anio %}{{ activo.anio|stringformat:"d" }}{% else %}—{% endif %} / {{ activo.combustible|default:"—" }}</td>
+            <td>Pauta preventiva</td><td>Cada {{ activo.intervalo|miles }} {{ activo.unidad }}, aviso a {{ activo.umbral_aviso|miles }} {{ activo.unidad }}.<br>
+              Próxima: {{ activo.proxima_mantencion|miles }} {{ activo.unidad }} (aviso {{ activo.proximo_aviso|miles }} {{ activo.unidad }})
+              {# Solo se muestra si se cumple: activo.requiere_aviso. #}
+              {% if activo.requiere_aviso %}{% estado "espera" "Aviso alcanzado" %}{% endif %}</td></tr>
+        {# Solo se muestra si se cumple: asignacion. #}
+        <tr><td>Asignación vigente</td><td>{% if asignacion %}{{ asignacion.contrato.denominacion }} hasta {{ asignacion.hasta|date:"d-m-Y" }}{% else %}Sin asignación hoy{% endif %}</td>
+            {# Solo se muestra si se cumple: activo.manual. #}
+            <td>Manual</td><td>{% if activo.manual %}<a href="{% enlace_archivo activo.manual %}" target="_blank" rel="noopener">Manual {{ activo.version_manual }}</a>{% else %}Sin manual cargado{% endif %}</td></tr>
+        {# Solo se muestra si se cumple: ve_documentos. #}
+        {% if ve_documentos %}<tr><td>Documentación</td><td colspan="3">{% if faltantes %}{% estado "bloqueado" "Falta: " %} {{ faltantes|join:", " }}{% else %}{% estado "aprobado" "Al día" %}{% endif %}
+          {# Enlace armado con el nombre de la ruta 'documentos_activo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+          <a class="btn chico secundario" href="{% url 'documentos_activo' activo.pk %}">Ver documentos</a></td></tr>{% endif %}
+      </table>
+    </div>
+  </div>
+</div>
+
+{# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+<nav class="tabs" aria-label="Historial del equipo">
+  {# Repite este bloque por cada clave, nombre de tabs. #}
+  {% for clave, nombre in tabs %}
+    {# Solo se muestra si se cumple: tab == clave. #}
+    <a href="?tab={{ clave }}&desde={{ desde }}&hasta={{ hasta }}" class="{% if tab == clave %}activo{% endif %}" {% if tab == clave %}aria-current="page"{% endif %}>{{ nombre }}</a>
+  {% endfor %}
+</nav>
+
+{# Formulario de búsqueda o filtro (GET): los filtros quedan en la dirección, así se puede compartir o volver atrás. #}
+<form class="filtros" method="get">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <div><label for="desde">Desde</label><input id="desde" type="date" name="desde" value="{{ desde }}"></div>
+  <div><label for="hasta">Hasta</label><input id="hasta" type="date" name="hasta" value="{{ hasta }}"></div>
+  {# v2.3: en «Dónde estuvo» no hay filtro de tipo (solo fechas). #}
+  {% if tab != "ubicaciones" %}
+  <div><label for="tipo">Tipo</label>
+    <select id="tipo" name="tipo">
+      <option value="">Todos</option>
+      {# Solo se muestra si se cumple: tab == "lecturas" or tab == "fallas". #}
+      {% if tab == "lecturas" or tab == "fallas" %}
+        {# Solo se muestra si se cumple: tab == "lecturas". #}
+        {% if tab == "lecturas" %}<option value="operativo" {% if tipo == "operativo" %}selected{% endif %}>Operativo</option>{% endif %}
+        {# Solo se muestra si se cumple: tipo == "observaciones". #}
+        <option value="observaciones" {% if tipo == "observaciones" %}selected{% endif %}>Con observaciones</option>
+        {# Solo se muestra si se cumple: tipo == "falla". #}
+        <option value="falla" {% if tipo == "falla" %}selected{% endif %}>Con falla</option>
+      {% else %}
+        {# Solo se muestra si se cumple: tipo == "preventiva". #}
+        <option value="preventiva" {% if tipo == "preventiva" %}selected{% endif %}>Preventiva</option>
+        {# Solo se muestra si se cumple: tipo == "correctiva". #}
+        <option value="correctiva" {% if tipo == "correctiva" %}selected{% endif %}>Correctiva</option>
+      {% endif %}
+    </select></div>
+  {% endif %}
+  <button class="btn secundario" type="submit">Filtrar</button>
+  <button class="btn secundario exportar" type="button" onclick="window.print()">Imprimir / PDF</button>
+</form>
+
+<div class="tabla-scroll">
+{# Solo se muestra si se cumple: tab == "lecturas". #}
+{% if tab == "lecturas" %}
+  <table id="tabla-lecturas">
+    <tr><th>Fecha</th><th class="num">Lectura</th><th>Condición</th><th>Revisión</th><th>Observaciones</th><th>Registrado por</th><th>Fotos</th></tr>
+    {# Repite este bloque por cada l de lecturas. #}
+    {% for l in lecturas %}
+      <tr><td>{{ l.fecha|date:"d-m-Y H:i" }}</td><td class="num">{{ l.valor|miles }} {{ activo.unidad }}</td>
+          <td>{{ l.get_condicion_display }}</td>
+          {# Repite este bloque por cada clave, valor de l.checklist.items. #}
+          <td>{% for clave, valor in l.checklist.items %}{% if valor == "observado" %}<span class="etiqueta espera">! {{ clave|capfirst }}</span> {% endif %}{% empty %}—{% endfor %}{% if l.checklist and "observado" not in l.checklist.values %}Todo OK{% endif %}</td>
+          {# Solo se muestra si se cumple: l.justificacion. #}
+          <td>{{ l.observaciones|default:"—" }}{% if l.justificacion %}<br><small>Justificación: {{ l.justificacion }}</small>{% endif %}</td>
+          <td>{{ l.autor.get_full_name|default:l.autor }}</td>
+          {# Repite este bloque por cada f de l.fotos.all. #}
+          <td><div class="miniaturas">{% for f in l.fotos.all %}{% enlace_archivo f.imagen as url_foto %}<a href="{{ url_foto }}" target="_blank" rel="noopener"><img src="{{ url_foto }}" alt="Foto del reporte {{ forloop.counter }}"></a>{% empty %}—{% endfor %}</div></td></tr>
+    {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+    {% empty %}<tr><td colspan="7" class="vacio">Sin lecturas en el período.</td></tr>{% endfor %}
+  </table>
+
+{% elif tab == "fallas" %}
+  <table id="tabla-fallas">
+    <tr><th>Fecha</th><th>Condición</th><th>Descripción</th><th>Reportado por</th><th>OT</th></tr>
+    {# Repite este bloque por cada l de fallas. #}
+    {% for l in fallas %}
+      <tr><td>{{ l.fecha|date:"d-m-Y H:i" }}</td><td>{{ l.get_condicion_display }}</td><td>{{ l.observaciones }}</td><td>{{ l.autor.get_full_name|default:l.autor }}</td>
+        {# Repite este bloque por cada ot de l.ordenes_generadas.all. #}
+        <td>{% for ot in l.ordenes_generadas.all %}{{ ot.numero }} {% estado ot.estado ot.get_estado_display %}{% empty %}—{% endfor %}</td></tr>
+    {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+    {% empty %}<tr><td colspan="5" class="vacio">Sin fallas u observaciones en el período.</td></tr>{% endfor %}
+  </table>
+
+{% elif tab == "costos" %}
+  <table id="tabla-costos">
+    <tr><th>N° OT</th><th>Contrato</th><th>Tipo</th><th class="num">Costo previsto</th><th class="num">Costo real</th><th class="num">Diferencia</th></tr>
+    {# Repite este bloque por cada o de ordenes. #}
+    {% for o in ordenes %}
+      <tr><td>{{ o.numero }}</td><td>{{ o.contrato.denominacion|default:"—" }}</td><td>{{ o.get_tipo_display }}</td><td class="num">{{ o.total_previsto|pesos }}</td>
+          {# Solo se muestra si se cumple: not o.costo_completo. #}
+          <td class="num">{{ o.total_real|pesos }}{% if not o.costo_completo %} {% estado "espera" "Incompleto" %}{% endif %}</td>
+          {# Solo se muestra si se cumple: o.costo_completo. #}
+          <td class="num">{% if o.costo_completo %}{{ o.diferencia|pesos }}{% else %}Incompleto{% endif %}</td></tr>
+    {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+    {% empty %}<tr><td colspan="6" class="vacio">Sin costos en el período.</td></tr>{% endfor %}
+  </table>
+
+{% elif tab == "ubicaciones" %}
+  {# v2.3: DÓNDE ESTUVO. Cada fila es una asignación: a qué contrato (faena) fue el equipo, desde y hasta cuándo. #}
+  {# Se muestran también las suspendidas, con su motivo: el historial no se borra (trazabilidad). #}
+  <table id="tabla-ubicaciones">
+    <tr><th>Contrato / faena</th><th>Desde</th><th>Hasta</th><th class="num">Días</th><th>Estado</th><th>Motivo de suspensión</th><th>Asignado por</th></tr>
+    {% for u in ubicaciones %}
+      <tr>
+        <td><b>{{ u.contrato.denominacion }}</b><br><small>{{ u.contrato.numero }}</small></td>
+        <td>{{ u.desde|date:"d-m-Y" }}</td>
+        <td>{{ u.hasta|date:"d-m-Y" }}</td>
+        {# Días que dura la asignación (hasta - desde + 1): se calcula con el filtro dias_entre (templatetags/siga.py). #}
+        <td class="num">{{ u.desde|dias_entre:u.hasta }}</td>
+        {# Etiqueta: 'Actual' si incluye hoy, 'Programada' si empieza después, 'Terminada' si ya pasó, o 'Suspendida'. #}
+        <td>{% if u.estado == "suspendida" %}{% estado "suspendida" "Suspendida" %}{% elif u.desde <= hoy and u.hasta >= hoy %}{% estado "vigente" "Actual" %}{% elif u.desde > hoy %}{% estado "pendiente" "Programada" %}{% else %}{% estado "cerrada" "Terminada" %}{% endif %}</td>
+        <td>{{ u.motivo_suspension|default:"—" }}</td>
+        <td>{{ u.creada_por.get_full_name|default:u.creada_por }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="vacio">El equipo no tiene asignaciones en el período.</td></tr>{% endfor %}
+  </table>
+
+{% else %}
+  <table id="tabla-ot">
+    {# Solo se muestra si se cumple: ve_costos. v2.3: columna Contrato (dónde estaba el equipo al hacer la mantención), #}
+    {# solo para roles que pueden ver asignaciones (el operador no ve a qué otros contratos fue el equipo). #}
+    <tr><th>Fecha</th><th>N° OT</th>{% if perms.core.view_asignacion %}<th>Contrato</th>{% endif %}<th>Tipo</th><th>Trabajo</th><th>Responsable</th><th class="num">Días detenido</th>{% if ve_costos %}<th class="num">Costo real</th>{% endif %}<th>Estado</th></tr>
+    {# Repite este bloque por cada o de ordenes. #}
+    {% for o in ordenes %}
+      <tr>
+        {# v2.3: fecha de inicio del trabajo o, si no tiene, la fecha en que se abrió la OT. Se usa if/else porque #}
+        {# encadenar |date|default|date dejaba la celda vacía (el segundo |date recibía texto y no una fecha). #}
+        <td>{% if o.fecha_inicio %}{{ o.fecha_inicio|date:"d-m-Y" }}{% else %}{{ o.creada|date:"d-m-Y" }}{% endif %}</td>
+        {# Solo se muestra si el usuario tiene ese permiso (el servidor lo vuelve a revisar: ocultar no basta). #}
+        <td>{% if perms.core.change_ordentrabajo %}<a href="{% url 'editar_ot' o.pk %}">{{ o.numero }}</a>{% else %}{{ o.numero }}{% endif %}</td>
+        {% if perms.core.view_asignacion %}<td>{{ o.contrato.denominacion|default:"—" }}</td>{% endif %}
+        <td>{{ o.get_tipo_display }}</td>
+        <td>{{ o.trabajos_realizados|default:o.diagnostico|truncatechars:40 }}</td>
+        <td>{{ o.responsable.get_full_name|default:o.responsable|default:"—" }}</td>
+        <td class="num">{{ o.dias_detenido|default_if_none:"—" }}</td>
+        {# Solo se muestra si se cumple: ve_costos. #}
+        {% if ve_costos %}<td class="num">{{ o.total_real|pesos }}{% if not o.costo_completo %} {% estado "espera" "Incompleto" %}{% endif %}</td>{% endif %}
+        <td>{% estado o.estado o.get_estado_display %}</td>
+      </tr>
+    {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+    {% empty %}<tr><td colspan="9" class="vacio">Sin órdenes de trabajo en el período.</td></tr>{% endfor %}
+  </table>
+{% endif %}
+</div>
+
+{# Solo se muestra si se cumple: tab == "costos". #}
+{% if tab == "costos" %}
+  <h2 class="mt">Costo de mantención del período por categoría</h2>
+  <div class="tabla-scroll">
+  <table id="desglose-costos">
+    <tr><th>Categoría (formato reporte EMSE)</th><th class="num">Monto real informado</th></tr>
+    {# Repite este bloque por cada nombre, monto de desglose. #}
+    {% for nombre, monto in desglose %}<tr><td>{{ nombre }}</td><td class="num">{{ monto|pesos }}</td></tr>{% endfor %}
+    {# Solo se muestra si se cumple: pendientes_periodo. #}
+    <tr><th>Total costo mantención</th><th class="num">{% if pendientes_periodo %}Incompleto{% else %}{{ total_mantencion|pesos }}{% endif %}</th></tr>
+  </table>
+  </div>
+{% endif %}
+{# Solo se muestra si se cumple: ve_costos and tab == "mantenciones" or tab == "costos". #}
+{% if ve_costos and tab == "mantenciones" or tab == "costos" %}
+  <p style="text-align:right">Real informado en el período: <b>{{ total_periodo|pesos }}</b>
+    {# Solo se muestra si se cumple: pendientes_periodo. #}
+    {% if pendientes_periodo %}<br>{% estado "espera" "Total incompleto" %} {{ pendientes_periodo }} ítem(s) sin costo real{% endif %}</p>
+{% endif %}
+{% endblock %}

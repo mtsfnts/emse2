@@ -1,0 +1,58 @@
+{# ─ PLANTILLA core/usuario_form.html: página HTML que Django rellena con datos (la muestra la vista usuario_form en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Crear y editar cuenta con la misma plantilla (el título cambia). Los contratos se muestran porque para un Operador son obligatorios. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}{% if usuario %}Editar cuenta{% else %}Crear cuenta{% endif %}{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Solo se muestra si se cumple: usuario. #}
+<div class="migas"><a href="{% url 'usuarios' %}">Usuarios</a> › <b>{% if usuario %}{{ usuario.username }}{% else %}Nueva cuenta{% endif %}</b></div>
+{# Solo se muestra si se cumple: usuario. #}
+<h1>{% if usuario %}Editar cuenta {{ usuario.username }}{% else %}Crear cuenta{% endif %}</h1>
+{# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+<form class="tarjeta" method="post" novalidate>{% csrf_token %}
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.username %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.rut %}
+  </div>
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.first_name %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.last_name %}
+  </div>
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.email %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.rol %}
+  </div>
+  {# Si este campo tiene errores de validación, se muestran junto a él. #}
+  <div class="campo{% if form.contratos.errors %} campo-error{% endif %}">
+    {# Campo 'contratos' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+    <span class="label">{{ form.contratos.label }}</span>
+    {# Campo 'contratos' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+    <div class="lista-checks">{{ form.contratos }}</div>
+    {# Campo 'contratos' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+    <div class="ayuda">{{ form.contratos.help_text }}</div>
+    {# Repite este bloque por cada e de form.contratos.errors. #}
+    {% if form.contratos.errors %}<ul class="errorlist" role="alert">{% for e in form.contratos.errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {# Solo se muestra si se cumple: form.password1. #}
+  {% if form.password1 %}
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.password1 %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.password2 %}
+  </div>
+  <p class="ayuda">Mínimo 8 caracteres, no común, no solo números y distinta de los datos de la persona. La persona puede cambiarla después o recuperarla por correo.</p>
+  {% endif %}
+  {# Enlace armado con el nombre de la ruta 'usuarios' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+  <div class="acciones"><a class="btn secundario" href="{% url 'usuarios' %}">Cancelar</a><button class="btn primario" type="submit">Guardar cuenta</button></div>
+</form>
+{% endblock %}

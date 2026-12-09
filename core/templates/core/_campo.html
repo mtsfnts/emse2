@@ -1,0 +1,13 @@
+{# ─ PLANTILLA core/_campo.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Parcial que dibuja CUALQUIER campo de formulario igual: etiqueta visible, asterisco si es obligatorio, ayuda y error junto al campo. Así todos los formularios se ven y se comportan igual (consistencia, RN-02) y una mejora se hace en un solo lugar. #}
+{# Si este campo tiene errores de validación, se muestran junto a él. #}
+<div class="campo{% if campo.errors %} campo-error{% endif %}">
+  {# Solo se muestra si se cumple: campo.field.required. #}
+  <label for="{{ campo.id_for_label }}">{{ campo.label }}{% if campo.field.required %} *{% endif %}</label>
+  {{ campo }}
+  {# Solo se muestra si se cumple: campo.help_text. #}
+  {% if campo.help_text %}<div class="ayuda" id="{{ campo.auto_id }}_ayuda">{{ campo.help_text }}</div>{% endif %}
+  {# Repite este bloque por cada e de campo.errors. #}
+  {% if campo.errors %}<ul class="errorlist" role="alert">{% for e in campo.errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}
+</div>

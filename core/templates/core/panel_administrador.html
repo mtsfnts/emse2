@@ -1,0 +1,130 @@
+{# ─ PLANTILLA core/panel_administrador.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Panel del Administrador centrado en decisiones: indicadores de flota, costos por contrato y categoría, y aprobaciones pendientes. Cada rol tiene su propio panel con lo que necesita, en vez de uno general lleno de datos ajenos. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: humanize siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load humanize siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Panel de administración{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<h1>Panel de administración</h1>
+<p class="saludo">Hola, {{ user.first_name|default:user.username }}. Desde aquí configura el sistema sin salir de SIGA EMSE.</p>
+{# Inserta el trozo reutilizable core/_accesos.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_accesos.html" %}
+
+{# v2.3: RESUMEN DE FLOTA con selector de tipo: al elegir, por ejemplo, «Camioneta», los cuadros cuentan solo camionetas. #}
+{# Formulario GET (no cambia datos) con data-autoenviar: se aplica apenas se elige, sin botón extra. #}
+<section class="tarjeta mt" aria-labelledby="titulo-resumen">
+  <form class="titulo-fila filtros" method="get" style="margin-bottom:10px">
+    <h2 id="titulo-resumen" style="margin:0">Resumen de la flota{% if tipo_resumen %}: {{ tipo_resumen.nombre }}{% endif %}</h2>
+    <div><label for="tipo-resumen">Tipo de equipo</label>
+      <select id="tipo-resumen" name="tipo" data-autoenviar>
+        <option value="">Toda la flota</option>
+        {% for t in tipos_resumen %}<option value="{{ t.pk }}" {% if tipo_resumen.pk == t.pk %}selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+      </select></div>
+  </form>
+  {% include "core/_resumen_flota.html" with tipo_param=tipo_resumen.pk|default_if_none:"" q="" estado="" asignados=False %}
+</section>
+{# Alertas preventivas: equipos que llegaron al aviso y aún no tienen OT preventiva (no es un estado, va aparte). #}
+<div class="grid grid-4 mt"><div class="tarjeta kpi alerta"><b>{{ kpi_alertas }}</b><span>Alertas preventivas</span></div></div>
+{# Inserta el trozo reutilizable core/_avisos.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_avisos.html" %}
+
+{# Solo se muestra si se cumple: aprobaciones. #}
+{% if aprobaciones %}
+<section class="tarjeta mt destacado" id="aprobaciones-pendientes">
+  <h2>Costos de OT esperando su aprobación (más de 15 % sobre lo estimado)</h2>
+  <ul class="lista-simple">
+    {# Repite este bloque por cada a de aprobaciones. #}
+    {% for a in aprobaciones %}<li><span><b>{{ a.orden.numero }}</b> · {{ a.orden.activo }} · estimado {{ a.monto_estimado|pesos }}, real {{ a.monto_real|pesos }} (+{{ a.porcentaje_sobre }} %)</span>
+      {# Enlace armado con el nombre de la ruta 'aprobar_costo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <a class="btn chico primario" href="{% url 'aprobar_costo' a.pk %}">Revisar</a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="tarjeta mt">
+  <h2>Qué está pasando en cada área</h2>
+  <div class="grid grid-4" id="resumen-roles">
+    {# Repite este bloque por cada area, texto, valor de resumen_roles. #}
+    {% for area, texto, valor in resumen_roles %}
+      <div><div class="label" style="margin-top:0">{{ area }}</div><b style="font-size:22px;color:var(--azul)">{{ valor }}</b> <span class="nota" style="font-style:normal">{{ texto }}</span></div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="tarjeta mt">
+  <h2>Documentos observados o rechazados por HSEQ</h2>
+  <div class="tabla-scroll"><table id="docs-revisados">
+    <tr><th>Equipo</th><th>Documento</th><th>Estado</th><th>Motivo de HSEQ</th><th>Revisó</th></tr>
+    {# Repite este bloque por cada d de documentos_revisados. #}
+    {% for d in documentos_revisados %}
+      {# Enlace armado con el nombre de la ruta 'documentos_activo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <tr><td><a href="{% url 'documentos_activo' d.activo.pk %}">{{ d.activo.codigo }}</a></td><td>{{ d.tipo }}</td><td>{% estado d.estado d.get_estado_display %}</td>
+        <td>{{ d.motivo }}</td><td>{{ d.revisado_por.get_full_name|default:d.revisado_por|default:"—" }}</td></tr>
+    {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+    {% empty %}<tr><td colspan="5" class="vacio">Sin documentos observados ni rechazados.</td></tr>{% endfor %}
+  </table></div>
+</section>
+
+<div class="grid grid-2 mt">
+  <section class="tarjeta">
+    <div class="titulo-fila" style="margin-bottom:6px"><h2 style="margin:0">Actividad reciente de los usuarios</h2>
+      {# Enlace armado con el nombre de la ruta 'auditoria' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <a class="btn chico secundario" href="{% url 'auditoria' %}">Ver auditoría completa</a></div>
+    <ul class="lista-simple" id="actividad">
+      {# Repite este bloque por cada r de actividad. #}
+      {% for r in actividad %}
+        <li><span><b>{{ r.usuario.get_full_name|default:r.usuario|default:"Sistema" }}</b> · {{ r.operacion }} · {{ r.entidad }}</span><small>{{ r.fecha|date:"d-m H:i" }}</small></li>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<li class="vacio">Sin actividad registrada.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="tarjeta">
+    <h2>Órdenes de trabajo abiertas</h2>
+    <ul class="lista-simple">
+      {# Repite este bloque por cada ot de ordenes_abiertas. #}
+      {% for ot in ordenes_abiertas %}
+        {# Enlace armado con el nombre de la ruta 'editar_ot' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <li><span><a href="{% url 'editar_ot' ot.pk %}">{{ ot.numero }}</a> · {{ ot.activo }} · {{ ot.responsable.get_full_name|default:"sin responsable" }}</span>
+            {% estado ot.estado ot.get_estado_display %}</li>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<li class="vacio">No hay órdenes abiertas.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+
+<div class="grid grid-2 mt">
+  <section class="tarjeta">
+    <h2>Costo real por contrato (imputado al abrir la OT)</h2>
+    <table id="costo-contrato">
+      <tr><th>Contrato</th><th class="num">OT</th><th class="num">Costo real</th></tr>
+      {# Repite este bloque por cada c de por_contrato. #}
+      {% for c in por_contrato %}
+        <tr><td>{{ c.orden__contrato__denominacion|default:"Sin contrato" }}</td><td class="num">{{ c.ot }}</td><td class="num">{{ c.total|pesos }}</td></tr>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<tr><td colspan="3" class="vacio">Sin costos registrados.</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="tarjeta">
+    <h2>Costo de mantención por categoría (formato EMSE)</h2>
+    <table id="costo-categoria">
+      {# Repite este bloque por cada nombre, monto de desglose. #}
+      {% for nombre, monto in desglose %}<tr><td>{{ nombre }}</td><td class="num">{{ monto|pesos }}</td></tr>{% endfor %}
+      <tr><th>Total costo mantención</th><th class="num">{{ total_mantencion|pesos }}</th></tr>
+    </table>
+    {# Solo se muestra si se cumple: pendientes_costo. #}
+    {% if pendientes_costo %}<p class="nota">{% estado "espera" "Total incompleto" %} Hay {{ pendientes_costo }} ítem(s) sin costo real; el total solo suma lo informado.</p>{% endif %}
+  </section>
+</div>
+
+<section class="tarjeta mt">
+  <h2>Disponibilidad y cumplimiento preventivo</h2>
+  <div class="label">Disponibilidad de la flota</div>
+  <div class="barra"><div style="width: {{ pct_disponibilidad }}%">{{ pct_disponibilidad }} %</div></div>
+  <div class="label">Cumplimiento de mantenciones preventivas</div>
+  <div class="barra"><div style="width: {{ pct_cumplimiento }}%">{{ pct_cumplimiento }} %</div></div>
+</section>
+{% endblock %}

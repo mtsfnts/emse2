@@ -1,0 +1,70 @@
+{# ─ PLANTILLA core/documentos.html: página HTML que Django rellena con datos (la muestra la vista documentos_activo en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Documentos del equipo con su estado y vencimiento; el formulario de subida solo aparece si el rol puede subir (igual el servidor lo revisa). Los archivos se abren con enlace firmado y temporal (enlace_archivo), nunca con la ruta directa. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Documentos de {{ activo.codigo }}{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <a href="{% url 'hoja_vida' activo.pk %}">{{ activo }}</a> › <b>Documentos</b></div>
+<div class="titulo-fila"><h1>Documentos de {{ activo }}</h1>{% estado activo.estado activo.get_estado_display %}</div>
+
+<section class="tarjeta">
+  <h2>Exigidos para «{{ activo.tipo }}»</h2>
+  {# Solo se muestra si se cumple: exigidos. #}
+  {% if exigidos %}
+    {# Repite este bloque por cada t de exigidos. #}
+    <ul class="lista-simple">{% for t in exigidos %}<li><span>{{ t.nombre }}</span>
+      {# Solo se muestra si se cumple: t.nombre in faltantes. #}
+      {% if t.nombre in faltantes %}{% estado "bloqueado" "Falta aprobado y vigente" %}{% else %}{% estado "aprobado" "Al día" %}{% endif %}</li>{% endfor %}</ul>
+  {% else %}<p class="vacio">Este tipo de equipo no exige documentos.</p>{% endif %}
+  {# Solo se muestra si se cumple: faltantes. #}
+  {% if faltantes %}<p class="nota">Mientras falte un documento exigido, el equipo no se puede asignar.</p>{% endif %}
+</section>
+
+<h2 class="mt">Documentos cargados</h2>
+<div class="tabla-scroll"><table id="tabla-documentos">
+  {# Solo se muestra si se cumple: puede_revisar. #}
+  <tr><th>Tipo</th><th>Emisión</th><th>Vencimiento</th><th>Estado</th><th>Motivo de HSEQ</th><th>Archivo</th>{% if puede_revisar %}<th></th>{% endif %}</tr>
+  {# Repite este bloque por cada d de documentos. #}
+  {% for d in documentos %}
+    <tr><td>{{ d.tipo }}</td><td>{{ d.fecha_emision|date:"d-m-Y" }}</td>
+      {# Solo se muestra si se cumple: d.vencido. #}
+      <td>{{ d.fecha_vencimiento|date:"d-m-Y" }}{% if d.vencido %} {% estado "rechazado" "Vencido" %}{% elif d.dias_para_vencer <= 30 %} {% estado "espera" "Vence pronto" %}{% endif %}</td>
+      <td>{% estado d.estado d.get_estado_display %}</td>
+      {# Solo se muestra si se cumple: d.revisado_por. #}
+      <td>{{ d.motivo|default:"—" }}{% if d.revisado_por %}<br><small>{{ d.revisado_por.get_full_name|default:d.revisado_por }} · {{ d.revisado_en|date:"d-m-Y H:i" }}</small>{% endif %}
+        {# Repite este bloque por cada r de d.revisiones.all. #}
+        {% if d.revisiones.all|length > 1 %}<details><summary>Historial</summary><ul>{% for r in d.revisiones.all %}<li>{{ r.fecha|date:"d-m-Y" }}: {{ r.get_estado_display }} — {{ r.motivo }}</li>{% endfor %}</ul></details>{% endif %}</td>
+      {# Enlace FIRMADO y temporal (10 min) al archivo: pasa por el Proxy archivo_privado, nunca directo a /media/. #}
+      <td><a href="{% enlace_archivo d.archivo %}" target="_blank" rel="noopener">Abrir</a></td>
+      {# Solo se muestra si se cumple: puede_revisar. #}
+      {% if puede_revisar %}<td>{% if d.estado == "pendiente" %}<a class="btn chico primario" href="{% url 'revisar_documento' d.pk %}">Revisar</a>{% endif %}</td>{% endif %}</tr>
+  {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+  {% empty %}<tr><td colspan="7" class="vacio">Sin documentos cargados.</td></tr>{% endfor %}
+</table></div>
+
+{# Solo se muestra si se cumple: form. #}
+{% if form %}
+{# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+<form class="tarjeta form-movil mt" method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+  <h2>Subir documento</h2>
+  <p class="nota">Desde el teléfono puede tomar una foto del documento o elegir un PDF.</p>
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.tipo %}
+  {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+  {% include "core/_campo.html" with campo=form.archivo %}
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.fecha_emision %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.fecha_vencimiento %}
+  </div>
+  <button class="btn primario mt" type="submit">Subir documento</button>
+</form>
+{% endif %}
+{% endblock %}

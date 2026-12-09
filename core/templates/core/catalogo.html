@@ -1,0 +1,115 @@
+{# ─ PLANTILLA core/catalogo.html: página HTML que Django rellena con datos (la muestra la vista catalogo en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? UNA plantilla para los 3 catálogos (contratos, tipos de equipo, tipos de documento): las columnas y títulos vienen de la configuración de la vista. Activar/Desactivar en vez de borrar, con pregunta de confirmación. v2.3: en Contratos cada fila abre la ficha completa del contrato (contrato_detalle.html), donde están Editar y Desactivar. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}{{ conf.titulo }}{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# RQ-08: configuración del negocio sin tocar el código y sin entrar al administrador técnico #}
+{# Solo se muestra si se cumple: objeto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › Configuración › {% if objeto %}<a href="{% url 'catalogo' clave %}">{{ conf.titulo }}</a> › <b>{{ nombre_original }}</b>{% else %}<b>{{ conf.titulo }}</b>{% endif %}</div>
+<div class="titulo-fila"><h1>{{ conf.titulo }}</h1></div>
+<p class="explicacion">{% icono "ayuda" %} {{ conf.ayuda }}{% if clave == "contratos" %} Pinche un contrato para ver su ficha completa.{% endif %}</p>
+
+<div class="grid grid-lado">
+  <section class="tarjeta">
+    {# Formulario de búsqueda o filtro (GET): los filtros quedan en la dirección, así se puede compartir o volver atrás. #}
+    <form class="filtros" method="get" role="search">
+      <div class="crece"><label for="q">Buscar</label><input id="q" type="search" name="q" value="{{ q }}" placeholder="Escriba para buscar…"></div>
+      <div><label for="ver">Mostrar</label>
+        <select id="ver" name="ver" data-autoenviar>
+          {# Solo se muestra si se cumple: ver == "vigentes". #}
+          <option value="vigentes" {% if ver == "vigentes" %}selected{% endif %}>Solo vigentes</option>
+          {# Solo se muestra si se cumple: ver == "inactivos". #}
+          <option value="inactivos" {% if ver == "inactivos" %}selected{% endif %}>Solo desactivados ({{ n_inactivos }})</option>
+          {# Solo se muestra si se cumple: ver == "todos". #}
+          <option value="todos" {% if ver == "todos" %}selected{% endif %}>Todos</option>
+        </select></div>
+      <button class="btn secundario" type="submit">Filtrar</button>
+    </form>
+
+    <div class="tabla-scroll"><table id="tabla-{{ clave }}">
+      {# Repite este bloque por cada c de conf.columnas. #}
+      {# v2.3: en CONTRATOS no hay columna Acciones: se pincha el contrato y se abre su ficha completa (con Editar y #}
+      {# Desactivar). Así la tabla queda corta y no se corta a la derecha. Tipos de equipo y documento siguen igual. #}
+      <thead><tr>{% for c in conf.columnas %}<th>{{ c }}</th>{% endfor %}<th>Estado</th>{% if clave != "contratos" %}<th class="num">Acciones</th>{% endif %}</tr></thead>
+      <tbody>
+      {# Repite este bloque por cada obj, celdas de filas. #}
+      {% for obj, celdas in filas %}
+        {% if clave == "contratos" %}
+        {# v2.3: toda la fila abre la ficha del contrato (fila-enlace, app.js); el número sigue siendo un enlace real #}
+        {# para teclado y lector de pantalla. #}
+        <tr class="fila-enlace{% if objeto.pk == obj.pk %} seleccionada{% endif %}" data-href="{% url 'contrato_detalle' obj.pk %}">
+          {% for celda in celdas %}<td>{% if forloop.first %}<a href="{% url 'contrato_detalle' obj.pk %}" title="Ver el contrato completo"><b>{{ celda }}</b></a>{% else %}{{ celda }}{% endif %}</td>{% endfor %}
+          <td>{% if obj.activo %}{% estado "vigente" "Vigente" %}{% else %}{% estado "suspendida" "Desactivado" %}{% endif %}</td>
+        </tr>
+        {% else %}
+        {# Solo se muestra si se cumple: objeto.pk == obj.pk. #}
+        <tr{% if objeto.pk == obj.pk %} class="seleccionada"{% endif %}>
+          {# Repite este bloque por cada celda de celdas. #}
+          {% for celda in celdas %}<td>{% if forloop.first %}<a href="{% url 'catalogo_editar' clave obj.pk %}">{{ celda }}</a>{% else %}{{ celda }}{% endif %}</td>{% endfor %}
+          {# Solo se muestra si se cumple: obj.activo. #}
+          <td>{% if obj.activo %}{% estado "vigente" "Vigente" %}{% else %}{% estado "suspendida" "Desactivado" %}{% endif %}</td>
+          <td class="num"><div class="acciones-fila">
+            {# Enlace armado con el nombre de la ruta 'catalogo_editar' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+            <a class="btn chico secundario" href="{% url 'catalogo_editar' clave obj.pk %}">{% icono "editar" %} Editar</a>
+            {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+            <form method="post" action="{% url 'catalogo_activar' clave obj.pk %}">{% csrf_token %}
+              <input type="hidden" name="ver" value="{{ ver }}">
+              {# Solo se muestra si se cumple: obj.activo. #}
+              <button class="btn chico {% if obj.activo %}peligro{% else %}secundario{% endif %}" type="submit"
+                {# Solo se muestra si se cumple: obj.activo. #}
+                {% if obj.activo %}data-preguntar="¿Desactivar «{{ celdas.0 }}»? Se conserva el historial y puede volver a activarlo cuando quiera."{% endif %}>
+                {# Solo se muestra si se cumple: obj.activo. #}
+                {% if obj.activo %}Desactivar{% else %}Activar{% endif %}</button>
+            </form>
+          </div></td>
+        </tr>
+        {% endif %}
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}
+        {# Solo se muestra si se cumple: q. #}
+        <tr><td colspan="{{ conf.columnas|length|add:2 }}" class="vacio">{% if q %}No hay resultados para «{{ q }}».{% else %}Todavía no hay registros. Use el formulario de la derecha para crear el primero.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="tarjeta" id="formulario">
+    {# Solo se muestra si se cumple: objeto. #}
+    <h2>{% if objeto %}Editar «{{ nombre_original }}»{% else %}{{ conf.nuevo }}{% endif %}</h2>
+    {# Formulario que ENVÍA datos (POST): la vista los valida en forms.py antes de guardar. #}
+    <form method="post" action="{% if objeto %}{% url 'catalogo_editar' clave objeto.pk %}{% else %}{% url 'catalogo' clave %}{% endif %}" novalidate>
+      {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+      {% csrf_token %}
+      {# Repite este bloque por cada campo de form. #}
+      {% for campo in form %}
+        {# Solo se muestra si se cumple: campo.name == "documentos_exigidos". #}
+        {% if campo.name == "documentos_exigidos" %}
+          {# Si este campo tiene errores de validación, se muestran junto a él. #}
+          <div class="campo{% if campo.errors %} campo-error{% endif %}">
+            <span class="label">Documentos exigidos</span>
+            <div class="lista-checks una-columna">{{ campo }}</div>
+            <div class="ayuda">{{ campo.help_text }}</div>
+            {# Repite este bloque por cada e de campo.errors. #}
+            {% if campo.errors %}<ul class="errorlist" role="alert">{% for e in campo.errors %}<li>⚠ {{ e }}</li>{% endfor %}</ul>{% endif %}
+          </div>
+        {% else %}
+          {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+          {% include "core/_campo.html" with campo=campo %}
+        {% endif %}
+      {% endfor %}
+      <div class="acciones">
+        {# Solo se muestra si se cumple: objeto. #}
+        {% if objeto %}<a class="btn secundario" href="{% url 'catalogo' clave %}">Cancelar</a>{% else %}<span></span>{% endif %}
+        {# Solo se muestra si se cumple: objeto. #}
+        <button class="btn primario" type="submit">{% if objeto %}Guardar cambios{% else %}Crear {{ conf.singular }}{% endif %}</button>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

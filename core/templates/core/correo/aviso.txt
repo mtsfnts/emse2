@@ -1,0 +1,13 @@
+{# ¿POR QUÉ ASÍ? Versión en texto plano del mismo correo, para clientes que no muestran HTML. autoescape off porque es texto, no HTML (si no, aparecerían &amp; en vez de &). #}{% autoescape off %}{% if saludo %}{{ saludo }}
+
+{% endif %}{{ titulo }}
+
+{% for etiqueta, valor in lineas %}- {{ etiqueta }}: {{ valor }}
+{% endfor %}{% if url %}
+Ver en SIGA EMSE (requiere iniciar sesión): {{ url }}
+{% endif %}{% if nota %}
+{{ nota }}
+{% endif %}
+--
+SIGA EMSE · Sistema de gestión de activos y mantenimiento
+Este correo complementa el aviso dentro de la plataforma. No responda a este mensaje.{% endautoescape %}

@@ -1,0 +1,49 @@
+{# ─ PLANTILLA core/aprobar_costo.html: página HTML que Django rellena con datos (la muestra la vista aprobar_costo en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Pantalla de decisión del sobrecosto: muestra estimado, real y % de diferencia ANTES de decidir, y exige motivo. Se envía por POST con token CSRF porque cambia datos. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Aprobación de costo {{ aprobacion.orden.numero }}{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Enlace armado con el nombre de la ruta 'panel' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+<div class="migas"><a href="{% url 'panel' %}">Inicio</a> › <b>Aprobación de costo</b></div>
+<h1>Costo de {{ aprobacion.orden.numero }} sobre lo estimado</h1>
+<div class="grid grid-2">
+  <div class="tarjeta">
+    <table>
+      {# Enlace armado con el nombre de la ruta 'editar_ot' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <tr><th>Orden</th><td><a href="{% url 'editar_ot' aprobacion.orden.pk %}">{{ aprobacion.orden.numero }}</a> · {{ aprobacion.orden.activo }}</td></tr>
+      <tr><th>Contrato imputado</th><td>{{ aprobacion.orden.contrato|default:"—" }}</td></tr>
+      <tr><th>Monto estimado</th><td>{{ aprobacion.monto_estimado|pesos }}</td></tr>
+      <tr><th>Monto real (T1-T5)</th><td>{{ aprobacion.monto_real|pesos }} <span class="etiqueta espera">+{{ aprobacion.porcentaje_sobre }} %</span></td></tr>
+      <tr><th>Estado</th><td>{% estado aprobacion.estado aprobacion.get_estado_display %}</td></tr>
+    </table>
+  </div>
+  {# Solo se muestra si se cumple: aprobacion.estado == "pendiente". #}
+  {% if aprobacion.estado == "pendiente" %}
+  {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+  <form class="tarjeta" method="post" novalidate>{% csrf_token %}
+    <h2>Decisión de administración</h2>
+    {# Si este campo tiene errores de validación, se muestran junto a él. #}
+    <div class="radio-fila campo{% if form.decision.errors %} campo-error{% endif %}">{{ form.decision }}{{ form.decision.errors }}</div>
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.motivo %}
+    <button class="btn primario mt" type="submit">Registrar decisión</button>
+  </form>
+  {% endif %}
+</div>
+<h2 class="mt">Historial de aprobaciones de la OT</h2>
+<div class="tabla-scroll"><table id="historial-aprobaciones">
+  <tr><th>Solicitada</th><th class="num">Estimado</th><th class="num">Real</th><th>Estado</th><th>Motivo</th><th>Resuelta por</th></tr>
+  {# Repite este bloque por cada h de historial. #}
+  {% for h in historial %}
+    <tr><td>{{ h.solicitada_en|date:"d-m-Y H:i" }}</td><td class="num">{{ h.monto_estimado|pesos }}</td><td class="num">{{ h.monto_real|pesos }}</td>
+      <td>{% estado h.estado h.get_estado_display %}</td><td>{{ h.motivo|default:"—" }}</td>
+      <td>{{ h.resuelta_por.get_full_name|default:"—" }} {{ h.resuelta_en|date:"d-m-Y H:i" }}</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

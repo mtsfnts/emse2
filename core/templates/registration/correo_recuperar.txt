@@ -1,0 +1,10 @@
+{# ¿POR QUÉ ASÍ? Versión texto del correo de recuperación (autoescape off porque es texto, no HTML). #}{% autoescape off %}Hola, {{ user.first_name|default:user.username }}.
+
+Recibimos una solicitud para recuperar la contraseña de su cuenta ({{ user.username }}).
+Use este enlace para crear una nueva. Sirve una sola vez y vence en 1 hora:
+
+{{ site_url }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+Si usted no lo solicitó, ignore este correo: su contraseña no cambia.
+--
+SIGA EMSE{% endautoescape %}

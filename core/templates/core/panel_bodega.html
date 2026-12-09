@@ -1,0 +1,71 @@
+{# ─ PLANTILLA core/panel_bodega.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Panel de Bodega: repuestos solicitados, recibidos y sin costo real. Bodega trabaja por ítems, no por OT completas. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: humanize siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load humanize siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Panel de bodega{% endblock %}
+
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# Panel de Bodega: repuestos solicitados, recibidos y costos reales pendientes. No cierra OT ni registra lecturas. #}
+<h1>Panel de bodega</h1>
+<p class="saludo">Hola, {{ user.first_name|default:user.username }}. Esto es lo que requiere su atención hoy.</p>
+{# Inserta el trozo reutilizable core/_accesos.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_accesos.html" %}
+
+<div class="grid grid-3">
+  <div class="tarjeta kpi alerta"><b>{{ kpi_solicitados }}</b><span>Ítems solicitados por conseguir</span></div>
+  <div class="tarjeta kpi"><b>{{ kpi_recibidos }}</b><span>Recibidos sin consumir</span></div>
+  <div class="tarjeta kpi"><b>{{ kpi_sin_costo }}</b><span>Ítems sin costo real</span></div>
+</div>
+{# Inserta el trozo reutilizable core/_avisos.html (se escribe una vez y se usa en varias páginas). #}
+{% include "core/_avisos.html" %}
+
+<section class="tarjeta mt">
+  <h2>Repuestos y servicios solicitados</h2>
+  <div class="tabla-scroll">
+    <table id="solicitados">
+      <tr><th>OT</th><th>Activo</th><th>Categoría</th><th>Ítem</th><th>Proveedor</th><th>Cant.</th><th class="num">Previsto</th></tr>
+      {# Repite este bloque por cada i de solicitados. #}
+      {% for i in solicitados %}
+        {# Enlace armado con el nombre de la ruta 'editar_ot' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <tr><td><a href="{% url 'editar_ot' i.orden.pk %}">{{ i.orden.numero }}</a></td><td>{{ i.orden.activo.codigo }}</td>
+            <td>{{ i.get_categoria_display }}</td><td>{{ i.descripcion }}</td><td>{{ i.proveedor|default:"—" }}</td>
+            <td>{{ i.cantidad }}</td><td class="num">${{ i.costo_previsto|intcomma }}</td></tr>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<tr><td colspan="7" class="vacio">No hay ítems solicitados.</td></tr>{% endfor %}
+    </table>
+  </div>
+</section>
+
+<div class="grid grid-2 mt">
+  <section class="tarjeta">
+    <h2>OT esperando repuesto</h2>
+    <ul class="lista-simple" id="ot-espera">
+      {# Repite este bloque por cada ot de ot_espera. #}
+      {% for ot in ot_espera %}
+        {# Enlace armado con el nombre de la ruta 'editar_ot' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <li><span><a href="{% url 'editar_ot' ot.pk %}">{{ ot.numero }}</a> · {{ ot.activo }}<br><small>Desde {{ ot.fecha_inicio|date:"d-m-Y"|default:"—" }} · {{ ot.diagnostico|truncatechars:40 }}</small></span>
+            {% estado "detenido" "Equipo detenido" %}</li>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<li class="vacio">Ningún equipo está esperando repuesto.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="tarjeta">
+    <h2>Costos reales por completar</h2>
+    <ul class="lista-simple" id="sin-costo">
+      {# Repite este bloque por cada i de sin_costo. #}
+      {% for i in sin_costo %}
+        {# Enlace armado con el nombre de la ruta 'editar_ot' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <li><span><a href="{% url 'editar_ot' i.orden.pk %}">{{ i.orden.numero }}</a> · {{ i.descripcion }}</span>
+            <span>Previsto ${{ i.costo_previsto|intcomma }}</span></li>
+      {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+      {% empty %}<li class="vacio">Todos los ítems tienen costo real.</li>{% endfor %}
+    </ul>
+    <p class="nota">Mientras falte un costo real, la OT no se puede cerrar y su total aparece como incompleto.</p>
+  </section>
+</div>
+{% endblock %}

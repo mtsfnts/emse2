@@ -1,0 +1,14 @@
+{# ─ PLANTILLA core/_paginacion.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Paginación reutilizable para todas las listas largas (avisos, auditoría, OT): mantiene los filtros en la dirección al cambiar de página y solo aparece si hay más de una página. #}
+{# Solo se muestra si se cumple: pagina.has_other_pages. #}
+{% if pagina.has_other_pages %}
+{# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+<nav class="paginacion" aria-label="Páginas">
+  {# Solo se muestra si se cumple: pagina.has_previous. #}
+  {% if pagina.has_previous %}<a class="btn chico secundario" href="{% querystring pagina=pagina.previous_page_number %}">‹ Anterior</a>{% endif %}
+  <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} · {{ pagina.paginator.count }} registros</span>
+  {# Solo se muestra si se cumple: pagina.has_next. #}
+  {% if pagina.has_next %}<a class="btn chico secundario" href="{% querystring pagina=pagina.next_page_number %}">Siguiente ›</a>{% endif %}
+</nav>
+{% endif %}

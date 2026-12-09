@@ -1,0 +1,46 @@
+{# ─ PLANTILLA core/_accesos.html: página HTML que Django rellena con datos (se incluye dentro de otras plantillas). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Plantilla parcial (empieza con _) que se incluye en los paneles: las tareas frecuentes de cada rol quedan a un clic. Se escribe una vez y se reutiliza en vez de copiar los botones en cada panel. #}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Accesos rápidos: las tareas más frecuentes de cada rol, a un clic desde el panel #}
+{# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+<nav class="accesos" aria-label="Accesos rápidos">
+  {# Se muestra según el rol del usuario (rol_usuario viene de context_processors.py). #}
+  {% if rol_usuario == "Administrador" %}
+    {# Enlace armado con el nombre de la ruta 'activo_nuevo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'activo_nuevo' %}">{% icono "agregar" %}<b>Registrar equipo</b><span>Ficha, foto y pauta preventiva</span></a>
+    {# Enlace armado con el nombre de la ruta 'usuario_nuevo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'usuario_nuevo' %}">{% icono "usuarios" %}<b>Crear cuenta</b><span>Para un nuevo trabajador</span></a>
+    {# Enlace armado con el nombre de la ruta 'asignaciones' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'asignaciones' %}">{% icono "asignaciones" %}<b>Asignar equipo</b><span>A un contrato, por fechas</span></a>
+    {# Enlace armado con el nombre de la ruta 'consulta_flota' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'consulta_flota' %}">{% icono "flota" %}<b>Consulta de flota</b><span>¿Qué equipo está libre?</span></a>
+    {# Enlace armado con el nombre de la ruta 'catalogo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'catalogo' 'contratos' %}">{% icono "contratos" %}<b>Contratos</b><span>Crear o desactivar</span></a>
+    {# Enlace armado con el nombre de la ruta 'auditoria' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'auditoria' %}">{% icono "auditoria" %}<b>Auditoría</b><span>Quién hizo qué y cuándo</span></a>
+  {% elif rol_usuario == "Mantenimiento" %}
+    {# Enlace armado con el nombre de la ruta 'lista_ordenes' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'lista_ordenes' %}?estado=abierta">{% icono "ot" %}<b>OT abiertas</b><span>Trabajos por comenzar</span></a>
+    {# Enlace armado con el nombre de la ruta 'lista_ordenes' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'lista_ordenes' %}?estado=ejecucion">{% icono "ot" %}<b>En ejecución</b><span>Actualizar avance y cerrar</span></a>
+    {# Enlace armado con el nombre de la ruta 'lista_activos' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'lista_activos' %}">{% icono "equipos" %}<b>Equipos</b><span>Hoja de vida e historial</span></a>
+    {# Enlace armado con el nombre de la ruta 'consulta_flota' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'consulta_flota' %}">{% icono "flota" %}<b>Consulta de flota</b><span>Disponibilidad por fechas</span></a>
+  {% elif rol_usuario == "Bodega" %}
+    {# Enlace armado con el nombre de la ruta 'lista_ordenes' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'lista_ordenes' %}?estado=espera">{% icono "bodega" %}<b>OT esperando repuesto</b><span>Conseguir y registrar costos</span></a>
+    {# Enlace armado con el nombre de la ruta 'lista_ordenes' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'lista_ordenes' %}">{% icono "ot" %}<b>Todas las OT</b><span>Buscar por estado</span></a>
+    {# Enlace armado con el nombre de la ruta 'lista_activos' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'lista_activos' %}">{% icono "equipos" %}<b>Equipos</b><span>Ver hoja de vida</span></a>
+  {% elif rol_usuario == "HSEQ" %}
+    <a href="#docs-pendientes">{% icono "escudo" %}<b>Revisar documentos</b><span>Aprobar, observar o rechazar</span></a>
+    {# Enlace armado con el nombre de la ruta 'lista_activos' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'lista_activos' %}?estado=bloqueado">{% icono "candado" %}<b>Equipos bloqueados</b><span>Por documentación</span></a>
+    {# Enlace armado con el nombre de la ruta 'consulta_flota' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a href="{% url 'consulta_flota' %}">{% icono "flota" %}<b>Consulta de flota</b><span>Estado de cada equipo</span></a>
+  {% endif %}
+</nav>

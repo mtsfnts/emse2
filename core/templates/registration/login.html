@@ -1,0 +1,71 @@
+{# ─ PLANTILLA registration/login.html: página HTML que Django rellena con datos (la muestra la vista LoginView en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Login propio con la marca de SIGA, mensaje de error genérico, mostrar clave y aviso de Bloq Mayús. No hay enlace de registro público: las cuentas las crea el Administrador. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Iniciar sesión{% endblock %}
+
+{# Bloque 'cuerpo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block cuerpo %}
+{# 6.9.1 Interfaz de control de acceso: es la ÚNICA puerta de entrada, también para administración #}
+<div class="login-fondo">
+  <div class="login-panel">
+    {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+    <aside class="login-marca" aria-hidden="true">
+      <div class="logo-grande"><span class="logo-marca">S</span> SIGA EMSE</div>
+      <p>Gestión de activos y mantenimiento de la flota EMSE.</p>
+      <ul>
+        <li>{% icono "reporte" %} Reporte de entrega desde el teléfono</li>
+        <li>{% icono "ot" %} Órdenes de trabajo y costos</li>
+        <li>{% icono "escudo" %} Documentos al día con HSEQ</li>
+      </ul>
+    </aside>
+
+    <div class="login-caja">
+      {# Inserta el trozo reutilizable core/_mensajes.html (se escribe una vez y se usa en varias páginas). #}
+      {% include "core/_mensajes.html" %}
+      <div class="logo solo-movil"><span class="logo-marca">S</span> SIGA EMSE</div>
+      <h1>Iniciar sesión</h1>
+      <p class="sub">Ingrese con el usuario y la contraseña que le entregó administración.</p>
+
+      {# Formulario que ENVÍA datos (POST): la vista los valida en forms.py antes de guardar. #}
+      <form method="post" novalidate id="form-login">
+        {# Token CSRF: código secreto que prueba que este formulario salió de SIGA (bloquea envíos falsos desde otros sitios). #}
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        {# Solo se muestra si se cumple: form.non_field_errors. #}
+        {% if form.non_field_errors %}
+          {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+          <div class="msg error" role="alert">
+            <div class="icono">!</div>
+            {# Repite este bloque por cada e de form.non_field_errors. #}
+            <div class="texto">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>
+          </div>
+        {% endif %}
+
+        {# Campo 'username' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+        <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+        {# Campo 'username' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+        <div class="con-icono">{% icono "cuenta" %}{{ form.username }}</div>
+
+        <label for="id_password">Contraseña</label>
+        {# Campo 'password' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+        <div class="con-icono">{% icono "candado" %}{{ form.password }}
+          {# Atributos de accesibilidad (aria/role): ayudan a lectores de pantalla. #}
+          <button type="button" class="ver-clave" aria-controls="id_password" aria-pressed="false">Mostrar</button>
+        </div>
+        <p class="ayuda aviso-mayus" id="aviso-mayus" hidden>⚠ Las mayúsculas están activadas.</p>
+
+        <button class="btn primario ancho" type="submit" data-texto-envio="Ingresando…">Ingresar</button>
+      </form>
+      {# Enlace armado con el nombre de la ruta 'recuperar' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+      <p class="login-pie"><a href="{% url 'recuperar' %}">¿Olvidó su contraseña?</a></p>
+      <p class="nota login-nota">¿No tiene cuenta? Pídala a administración: no existe registro público.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

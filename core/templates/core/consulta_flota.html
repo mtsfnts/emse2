@@ -1,0 +1,74 @@
+{# ─ PLANTILLA core/consulta_flota.html: página HTML que Django rellena con datos (la muestra la vista consulta_flota en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Filtros por GET arriba y resultados abajo; si no hay resultados se ofrecen sugerencias (otras fechas u otro contrato) en vez de una página vacía. El orden de los resultados se explica en pantalla. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Carga etiquetas extra: siga (static = archivos CSS/JS; siga = filtros propios como |pesos, |miles, |rut). #}
+{% load siga %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Consulta de flota{% endblock %}
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+<h1>Consulta de flota</h1>
+{# Formulario de búsqueda o filtro (GET): los filtros quedan en la dirección, así se puede compartir o volver atrás. #}
+<form class="tarjeta filtros-flota" method="get" novalidate>
+  <div class="fila">
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.tipo %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.contrato %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.estado %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.desde %}
+    {# Inserta el trozo reutilizable core/_campo.html (se escribe una vez y se usa en varias páginas). #}
+    {% include "core/_campo.html" with campo=form.hasta %}
+  </div>
+  <p class="ayuda">Con fechas, solo aparecen equipos disponibles en todo el rango: sin otra asignación, sin OT abierta y con sus documentos exigidos aprobados y vigentes.</p>
+  {# Enlace armado con el nombre de la ruta 'consulta_flota' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+  <button class="btn primario" type="submit">Buscar</button> <a class="btn secundario" href="{% url 'consulta_flota' %}">Limpiar</a>
+</form>
+
+{# Solo se muestra si se cumple: resultados is not None. #}
+{% if resultados is not None %}
+  <p class="criterio" id="criterio-orden"><b>ℹ</b> {{ criterio }}</p>
+  {# Solo se muestra si se cumple: resultados. #}
+  {% if resultados %}
+    <div class="tabla-scroll"><table id="resultados-flota">
+      <tr><th>#</th><th>Equipo</th><th>Tipo</th><th>Contrato actual</th><th class="num">Margen hasta el aviso</th><th>Estado</th></tr>
+      {# Repite este bloque por cada a de resultados. #}
+      {% for a in resultados %}
+        {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+        <tr><td>{{ forloop.counter }}</td><td><a href="{% url 'hoja_vida' a.pk %}">{{ a }}</a></td><td>{{ a.tipo }}</td>
+          <td>{{ a.contrato.denominacion|default:"Sin asignar" }}</td>
+          {# Solo se muestra si se cumple: a.margen > 0. #}
+          <td class="num">{% if a.margen > 0 %}{{ a.margen|miles }} {{ a.unidad }}{% else %}Aviso alcanzado{% endif %}</td>
+          <td>{% estado a.estado a.get_estado_display %}</td></tr>
+      {% endfor %}
+    </table></div>
+  {% else %}
+    <div class="tarjeta" id="sin-resultados"><h2>Ningún equipo cumple todos los filtros</h2>
+      <p>Pruebe con alguna de estas alternativas:</p></div>
+    <div class="grid grid-2 mt">
+      <section class="tarjeta" id="sugerencia-fechas">
+        <h2>Otro rango de fechas</h2>
+        {# Repite este bloque por cada s de sugerencias_fechas. #}
+        {% for s in sugerencias_fechas %}
+          {# Campo 'cleaned_data' del formulario: Django dibuja el input con su etiqueta y su valor. #}
+          <p><a class="btn secundario" href="?tipo={{ form.cleaned_data.tipo.pk|default:'' }}&contrato={{ form.cleaned_data.contrato.pk|default:'' }}&estado={{ form.cleaned_data.estado }}&desde={{ s.desde|date:'Y-m-d' }}&hasta={{ s.hasta|date:'Y-m-d' }}">Del {{ s.desde|date:"d-m-Y" }} al {{ s.hasta|date:"d-m-Y" }}: {{ s.cantidad }} equipo{{ s.cantidad|pluralize }}</a></p>
+        {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+        {% empty %}<p class="vacio">Sin alternativas en las próximas 12 semanas{% if not form.cleaned_data.desde %} (indique fechas para buscar otro rango){% endif %}.</p>{% endfor %}
+      </section>
+      <section class="tarjeta" id="sugerencia-contrato">
+        <h2>Equipos del mismo tipo en otro contrato</h2>
+        {# Repite este bloque por cada a de sugerencias_contrato. #}
+        {% for a in sugerencias_contrato %}
+          {# Enlace armado con el nombre de la ruta 'hoja_vida' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+          <p><a href="{% url 'hoja_vida' a.pk %}">{{ a }}</a> · {{ a.contrato.denominacion|default:"Sin asignar" }} · {% estado a.estado a.get_estado_display %}</p>
+        {# Si la lista anterior está vacía, se muestra esto en su lugar. #}
+        {% empty %}<p class="vacio">No hay equipos del mismo tipo en otros contratos{% if not form.cleaned_data.contrato %} (elija un contrato para comparar){% endif %}.</p>{% endfor %}
+      </section>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

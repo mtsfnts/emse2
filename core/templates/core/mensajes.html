@@ -1,0 +1,55 @@
+{# ─ PLANTILLA core/mensajes.html: página HTML que Django rellena con datos (la muestra la vista catalogo_mensajes en views.py). #}
+{# ─ Doble llave imprime un dato (escapado: evita XSS); llave con % es lógica (if, for, url...); llave con # es un comentario como este. #}
+{# ¿POR QUÉ ASÍ? Catálogo de los 4 tipos de mensaje en una página, para revisar el diseño y el contraste de todos juntos. #}
+{# Hereda el diseño común de core/base.html (barra superior, menú, mensajes); aquí solo va lo propio de esta página. #}
+{% extends "core/base.html" %}
+{# Bloque 'titulo': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block titulo %}Mensajes del sistema{% endblock %}
+
+{# Bloque 'contenido': rellena el espacio con ese nombre que deja la plantilla base. #}
+{% block contenido %}
+{# 6.9.6 Interfaz de mensajes: catálogo de demostración. Los mensajes de arriba vienen del framework de mensajes de Django. #}
+<h1>Mensajes del sistema</h1>
+<p>Arriba se muestran los cuatro tipos de mensaje (éxito, información, advertencia y error), con el mismo formato que usan todas las pantallas.
+   Abajo están las ventanas de confirmación y de conflicto de sincronización.</p>
+
+<div class="grid grid-2">
+  <div class="tarjeta">
+    <h2>Confirmación de acción irreversible</h2>
+    <p>Se usa antes de cerrar una orden de trabajo.</p>
+    <button class="btn primario" type="button" onclick="document.getElementById('demo-cierre').showModal()">Ver ejemplo</button>
+  </div>
+  <div class="tarjeta">
+    <h2>Conflicto de sincronización</h2>
+    <p>Aparece cuando un dato guardado sin conexión no coincide con el del servidor.</p>
+    <button class="btn primario" type="button" onclick="document.getElementById('demo-conflicto').showModal()">Ver ejemplo</button>
+  </div>
+  <div class="tarjeta">
+    <h2>Acceso denegado</h2>
+    <p>Se muestra cuando un usuario intenta una operación sin permiso.</p>
+    {# Enlace armado con el nombre de la ruta 'acceso_denegado_demo' (urls.py): si cambia la dirección, no hay que tocar esto. #}
+    <a class="btn primario" href="{% url 'acceso_denegado_demo' %}">Ver ejemplo</a>
+  </div>
+</div>
+
+<dialog id="demo-cierre" class="modal">
+  <div class="cabecera">Confirmar cierre de OT-0154</div>
+  <div class="cuerpo">Al cerrar la orden, sus datos y costos quedarán en solo lectura. ¿Desea continuar?</div>
+  <div class="pie">
+    <button class="btn secundario" onclick="this.closest('dialog').close()">Cancelar</button>
+    <button class="btn primario" onclick="this.closest('dialog').close()">Cerrar OT</button>
+  </div>
+</dialog>
+
+<dialog id="demo-conflicto" class="modal">
+  <div class="cabecera">Conflicto de sincronización</div>
+  <div class="cuerpo">
+    El reporte guardado sin conexión difiere del registrado en el servidor.
+    <table class="mt"><tr><th></th><th>Local</th><th>Servidor</th></tr><tr><td>Kilometraje</td><td>9.620</td><td>9.650</td></tr></table>
+  </div>
+  <div class="pie">
+    <button class="btn secundario" onclick="this.closest('dialog').close()">Conservar servidor</button>
+    <button class="btn" onclick="this.closest('dialog').close()">Enviar a revisión</button>
+  </div>
+</dialog>
+{% endblock %}
